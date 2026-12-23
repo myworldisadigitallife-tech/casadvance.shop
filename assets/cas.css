@@ -1,0 +1,918 @@
+/* ==========================================================================
+   CAS — Ledger design system
+   --------------------------------------------------------------------------
+   Aesthetic: editorial / printed-ledger. This is bookkeeping software used by
+   Filipino accountants and business owners, often printed for BIR review, so
+   the interface borrows from ruled ledger paper: warm paper ground, hairline
+   rules, serif headings, tabular figures. Restrained, not decorative.
+
+   Type: Fraunces (display, has real character at large sizes) paired with
+   Public Sans (body, screen-legible at small sizes). Figures use tabular
+   numerals everywhere money appears.
+   ========================================================================== */
+
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Public+Sans:wght@400;500;600;700&display=swap");
+
+:root {
+    /* Ground and ink */
+    --paper: #fbf9f5;
+    --paper-raised: #ffffff;
+    --paper-sunk: #f5f2ec;
+    --ink: #1c1917;
+    --ink-soft: #57534e;
+    --ink-faint: #8a827a;
+    --rule: #e5e0d8;
+    --rule-strong: #d3cbc0;
+
+    /* Accents — restrained. Green is reserved for balanced/OK states only. */
+    --accent: #1f4d3d;
+    --accent-hover: #16392d;
+    --accent-soft: #e8f0ec;
+    --flag: #9b2c2c;
+    --flag-soft: #fbeeec;
+    --gold: #8a6d3b;
+    --gold-soft: #f7f1e3;
+
+    --radius-sm: 4px;
+    --radius: 8px;
+    --radius-lg: 14px;
+
+    --shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.06);
+    --shadow: 0 2px 8px rgba(28, 25, 23, 0.07);
+
+    --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+    --font-body: "Public Sans", -apple-system, "Segoe UI", sans-serif;
+
+    --measure: 1180px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+}
+
+body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.55;
+    /* Faint ruled paper: one hairline every 32px. Very low contrast so it
+       never competes with content. */
+    background-image: repeating-linear-gradient(
+        to bottom,
+        transparent 0 31px,
+        rgba(28, 25, 23, 0.028) 31px 32px
+    );
+}
+
+/* --- Typography ---------------------------------------------------------- */
+
+h1,
+h2,
+h3,
+h4 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 600;
+    line-height: 1.15;
+    color: var(--ink);
+    letter-spacing: -0.01em;
+}
+
+h1 {
+    font-size: clamp(1.7rem, 3.4vw, 2.4rem);
+    font-weight: 700;
+}
+
+h2 {
+    font-size: clamp(1.35rem, 2.6vw, 1.8rem);
+}
+
+h3 {
+    font-size: 1.15rem;
+}
+
+h4 {
+    font-size: 0.95rem;
+}
+
+p {
+    margin: 0 0 0.85em;
+}
+
+a {
+    color: var(--accent);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+}
+
+a:hover {
+    color: var(--accent-hover);
+}
+
+/* Numerals must line up in tables and totals. */
+.amount,
+td.is-numeric,
+th.is-numeric {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+    text-align: right;
+    white-space: nowrap;
+}
+
+/* Applied by base.html's table enhancer to cells whose content is purely a
+   number. Legacy report templates emit bare <td>0.00</td>, so the alignment
+   is decided from content rather than requiring every template to add a class. */
+td.is-auto-numeric,
+th.is-auto-numeric {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+    white-space: nowrap;
+}
+
+.eyebrow {
+    margin: 0 0 0.4rem;
+    font-family: var(--font-body);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+}
+
+.lede {
+    max-width: 62ch;
+    color: var(--ink-soft);
+    font-size: 1.02rem;
+}
+
+.muted {
+    color: var(--ink-soft);
+}
+
+.faint {
+    color: var(--ink-faint);
+}
+
+/* --- Layout -------------------------------------------------------------- */
+
+.page {
+    width: min(100% - 2rem, var(--measure));
+    margin: 0 auto;
+    padding: 1.5rem 0 4rem;
+}
+
+.stack {
+    display: grid;
+    gap: 1rem;
+}
+
+.row {
+    display: flex;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.row-end {
+    justify-content: flex-end;
+}
+
+.spacer {
+    flex: 1;
+}
+
+/* --- Masthead ------------------------------------------------------------ */
+
+.masthead {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: nowrap;
+    padding-bottom: 0.9rem;
+    margin-bottom: 1.25rem;
+    border-bottom: 2px solid var(--ink);
+}
+
+.wordmark {
+    display: flex;
+    align-items: baseline;
+    gap: 0.55rem;
+    text-decoration: none;
+    color: var(--ink);
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+.wordmark:hover {
+    color: var(--ink);
+}
+
+.wordmark__name {
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+}
+
+.wordmark__sub {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+}
+
+.masthead__user {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    font-size: 0.87rem;
+    color: var(--ink-soft);
+}
+
+.masthead__user strong {
+    color: var(--ink);
+    font-weight: 600;
+}
+
+/* --- Navigation ---------------------------------------------------------- */
+
+.site-nav {
+    margin-bottom: 1.75rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.nav-toggle {
+    display: none;
+    flex: 0 0 auto;
+    width: 44px;
+    height: 38px;
+    padding: 0;
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius-sm);
+    background: var(--paper-raised);
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 4px;
+}
+
+/* Three explicit bars. Simple, predictable, no pseudo-element gymnastics. */
+.nav-toggle__bar {
+    display: block;
+    width: 18px;
+    height: 1.5px;
+    background: var(--ink);
+    border-radius: 1px;
+}
+
+.nav-groups {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1.6rem;
+    align-items: baseline;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.nav-group {
+    display: flex;
+    align-items: baseline;
+    gap: 0.55rem;
+    flex-wrap: wrap;
+}
+
+.nav-group__label {
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    padding-top: 0.15rem;
+}
+
+.nav-group__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem 0.9rem;
+}
+
+.nav-group__links a {
+    font-size: 0.885rem;
+    font-weight: 500;
+    color: var(--ink-soft);
+    text-decoration: none;
+    padding: 0.2rem 0;
+    border-bottom: 1.5px solid transparent;
+}
+
+.nav-group__links a:hover {
+    color: var(--ink);
+    border-bottom-color: var(--ink);
+}
+
+.nav-group__links a[aria-current="page"] {
+    color: var(--ink);
+    font-weight: 600;
+    border-bottom-color: var(--accent);
+}
+
+/* --- Cards --------------------------------------------------------------- */
+
+.card {
+    background: var(--paper-raised);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+    box-shadow: var(--shadow-sm);
+}
+
+.card + .card {
+    margin-top: 1rem;
+}
+
+.card__head {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid var(--rule);
+}
+
+.card__head h2,
+.card__head h3 {
+    font-size: 1.1rem;
+}
+
+.card__head .spacer {
+    flex: 1;
+}
+
+/* --- Tables -------------------------------------------------------------- */
+
+.table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    background: var(--paper-raised);
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+}
+
+/* Report tables inside .card should not double up on borders. */
+.card .table-wrapper {
+    border: none;
+}
+
+thead th {
+    padding: 0.55rem 0.7rem;
+    background: var(--paper-sunk);
+    border-bottom: 1px solid var(--rule-strong);
+    font-family: var(--font-body);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    text-align: left;
+    white-space: nowrap;
+}
+
+tbody td,
+tbody th {
+    padding: 0.6rem 0.7rem;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+    text-align: left;
+    font-weight: 400;
+}
+
+tbody th {
+    background: var(--paper-sunk);
+    font-weight: 600;
+}
+
+tbody tr:last-child td,
+tbody tr:last-child th {
+    border-bottom: none;
+}
+
+tbody tr:hover td {
+    background: var(--paper-sunk);
+}
+
+tfoot td,
+tfoot th {
+    padding: 0.65rem 0.7rem;
+    border-top: 2px solid var(--ink);
+    font-weight: 700;
+    background: var(--paper-raised);
+}
+
+.empty-state {
+    padding: 2.25rem 1rem !important;
+    text-align: center;
+    color: var(--ink-faint);
+    font-style: italic;
+}
+
+/* --- Buttons ------------------------------------------------------------- */
+
+.button,
+button,
+input[type="submit"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 38px;
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-sm);
+    background: var(--accent);
+    color: #fff;
+    font-family: var(--font-body);
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.button:hover,
+button:hover,
+input[type="submit"]:hover {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+    color: #fff;
+    text-decoration: none;
+}
+
+.button:focus-visible,
+button:focus-visible,
+input[type="submit"]:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* Secondary: outlined, for the many "Print X" actions. */
+.button--quiet {
+    background: transparent;
+    border-color: var(--rule-strong);
+    color: var(--ink);
+}
+
+.button--quiet:hover {
+    background: var(--paper-sunk);
+    border-color: var(--ink-faint);
+    color: var(--ink);
+}
+
+.button--danger {
+    background: transparent;
+    border-color: transparent;
+    color: var(--flag);
+    padding-inline: 0.4rem;
+    min-height: 32px;
+}
+
+.button--danger:hover {
+    background: var(--flag-soft);
+    color: var(--flag);
+}
+
+.button--sm {
+    min-height: 30px;
+    padding: 0.3rem 0.65rem;
+    font-size: 0.8rem;
+}
+
+/* --- Forms --------------------------------------------------------------- */
+
+label {
+    display: block;
+    margin-bottom: 0.3rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--ink);
+}
+
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="date"],
+input[type="number"],
+input[type="search"],
+input[type="file"],
+select,
+textarea {
+    width: 100%;
+    padding: 0.55rem 0.65rem;
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius-sm);
+    background: var(--paper-raised);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 0.92rem;
+    line-height: 1.4;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+input:hover,
+select:hover,
+textarea:hover {
+    border-color: var(--ink-faint);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(31, 77, 61, 0.12);
+}
+
+textarea {
+    min-height: 110px;
+    resize: vertical;
+}
+
+.field {
+    margin-bottom: 1rem;
+}
+
+.field__hint {
+    margin-top: 0.3rem;
+    font-size: 0.78rem;
+    color: var(--ink-faint);
+}
+
+.field__hint ul {
+    margin: 0.25rem 0 0;
+    padding-left: 1.1rem;
+}
+
+.field--error input,
+.field--error select,
+.field--error textarea {
+    border-color: var(--flag);
+    background: var(--flag-soft);
+}
+
+.field__error {
+    margin-top: 0.3rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--flag);
+}
+
+.form-actions {
+    display: flex;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    margin-top: 1.25rem;
+}
+
+/* --- Messages / notices --------------------------------------------------- */
+
+.messages {
+    display: grid;
+    gap: 0.5rem;
+    margin-bottom: 1.25rem;
+}
+
+.notice {
+    margin: 0;
+    padding: 0.7rem 0.9rem;
+    border-left: 3px solid var(--ink-faint);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    background: var(--paper-sunk);
+    font-size: 0.88rem;
+    font-weight: 500;
+}
+
+.notice--success {
+    border-left-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent-hover);
+}
+
+.notice--error {
+    border-left-color: var(--flag);
+    background: var(--flag-soft);
+    color: var(--flag);
+}
+
+.notice--warning {
+    border-left-color: var(--gold);
+    background: var(--gold-soft);
+    color: #6b5228;
+}
+
+/* --- Stat row ------------------------------------------------------------ */
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 0;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    background: var(--paper-raised);
+    overflow: hidden;
+}
+
+.stat {
+    padding: 1rem 1.15rem;
+    border-right: 1px solid var(--rule);
+}
+
+.stat:last-child {
+    border-right: none;
+}
+
+.stat__label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+}
+
+.stat__value {
+    margin-top: 0.25rem;
+    font-family: var(--font-display);
+    font-size: 1.7rem;
+    font-weight: 600;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+/* --- Badges -------------------------------------------------------------- */
+
+.badge {
+    display: inline-block;
+    padding: 0.1rem 0.45rem;
+    border: 1px solid var(--rule-strong);
+    border-radius: 3px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    vertical-align: 1px;
+}
+
+.badge--void {
+    border-color: var(--flag);
+    color: var(--flag);
+    background: var(--flag-soft);
+}
+
+/* --- Login / auth screens ------------------------------------------------ */
+
+.auth {
+    min-height: calc(100vh - 3rem);
+    display: grid;
+    place-items: center;
+    padding: 2rem 1rem;
+    /* The grid must be allowed to shrink below its content's intrinsic width,
+       otherwise a long word or a wide input forces the card past the viewport. */
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.auth__card {
+    width: 100%;
+    max-width: 400px;
+    background: var(--paper-raised);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-lg);
+    padding: 2rem;
+    box-shadow: var(--shadow);
+    /* Include padding and border in the 100% width so the card never exceeds
+       the viewport on small screens. */
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+}
+
+.auth__brand {
+    margin-bottom: 1.5rem;
+    padding-bottom: 1.15rem;
+    border-bottom: 2px solid var(--ink);
+}
+
+.auth__title {
+    font-size: 1.5rem;
+    margin-bottom: 0.25rem;
+}
+
+.auth__sub {
+    font-size: 0.86rem;
+    color: var(--ink-soft);
+}
+
+.auth__foot {
+    margin-top: 1.25rem;
+    padding-top: 1.15rem;
+    border-top: 1px solid var(--rule);
+    text-align: center;
+    font-size: 0.85rem;
+    color: var(--ink-soft);
+}
+
+/* --- Utility ------------------------------------------------------------- */
+
+.no-print {
+    /* used by print rules below */
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* --- Responsive ---------------------------------------------------------- */
+
+@media (max-width: 860px) {
+    .nav-toggle {
+        display: inline-flex;
+    }
+
+    .nav-groups {
+        display: none;
+        flex-direction: column;
+        gap: 0.9rem;
+        margin-top: 0.9rem;
+        padding-top: 0.9rem;
+        border-top: 1px solid var(--rule);
+    }
+
+    .nav-open .nav-groups {
+        display: flex;
+    }
+
+    .nav-group {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.35rem;
+    }
+
+    .nav-group__links {
+        flex-direction: column;
+        gap: 0.1rem;
+        width: 100%;
+    }
+
+    .nav-group__links a {
+        width: 100%;
+        padding: 0.45rem 0;
+        border-bottom: 1px solid var(--rule);
+    }
+
+    .masthead__user {
+        margin-left: 0;
+        width: 100%;
+        padding-top: 0.75rem;
+        border-top: 1px solid var(--rule);
+    }
+
+    /* The full subtitle wraps to three lines on a phone and pushes the user
+       actions off-screen; the wordmark alone identifies the app. */
+    .wordmark__sub {
+        display: none;
+    }
+}
+auth {
+        padding: 1rem 0.9rem;
+    }
+
+    .auth__card {
+        padding: 1.35rem;
+    }
+
+    .
+@media (max-width: 600px) {
+    .page {
+        width: 100%;
+        padding: 1rem 0.9rem 3rem;
+    }
+
+    .card {
+        padding: 1rem;
+        border-radius: var(--radius-sm);
+    }
+
+    .form-actions .button,
+    .form-actions button {
+        width: 100%;
+    }
+
+    .stat {
+        border-right: none;
+        border-bottom: 1px solid var(--rule);
+    }
+
+    .stat:last-child {
+        border-bottom: none;
+    }
+
+    table {
+        font-size: 0.85rem;
+    }
+
+    thead th,
+    tbody td {
+        padding: 0.5rem;
+    }
+}
+
+/* --- Print --------------------------------------------------------------- */
+
+@media print {
+    body {
+        background: #fff;
+        background-image: none;
+        font-size: 10.5pt;
+        color: #000;
+    }
+
+    .page {
+        width: 100%;
+        max-width: none;
+        padding: 0;
+        margin: 0;
+    }
+
+    .no-print,
+    .masthead,
+    .site-nav,
+    .messages {
+        display: none !important;
+    }
+
+    .card,
+    .table-wrapper {
+        border: 1px solid #999;
+        box-shadow: none;
+        border-radius: 0;
+    }
+
+    table {
+        font-size: 9pt;
+    }
+
+    thead th {
+        background: #eee;
+        color: #000;
+        border-bottom: 1px solid #000;
+    }
+
+    tfoot td,
+    tfoot th {
+        border-top: 1.5pt solid #000;
+    }
+
+    a {
+        color: #000;
+        text-decoration: none;
+    }
+
+    /* Avoid splitting a row across pages. */
+    tr {
+        break-inside: avoid;
+    }
+}
