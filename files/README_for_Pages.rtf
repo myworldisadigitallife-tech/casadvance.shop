@@ -1,0 +1,169 @@
+{\rtf1\ansi\ansicpg1252\cocoartf2822
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Helvetica-Light;}
+{\colortbl;\red255\green255\blue255;}
+{\*\expandedcolortbl;;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\pardirnatural\partightenfactor0
+
+\f0\fs24 \cf0 # CAS System (Django)\
+\
+Computerized Accounting System for books of accounts and BIR-oriented bookkeeping.\
+\
+## System Declaration for BIR Compliance\
+\
+- **System Name:** CAS System\
+- **Version:** 1.0.0\
+- **Developer / Provider:** In-house developed\
+- **Data Integrity & Backup Commitment:** The company commits to maintaining complete, accurate, and tamper-evident accounting data, with regular backups and recovery procedures.\
+- **Availability for BIR Audit:** All books, ledgers, journals, source references, and generated reports will be made available during BIR audit, investigation, or verification.\
+\
+## System Description (Detailed)\
+\
+### A. General Information\
+\
+- **System Name:** CAS System\
+- **Version:** 1.0.0\
+- **Developer / Provider:** In-house developed\
+- **Platform:** Web-based\
+- **Programming Language:** Python (Django Framework)\
+- **Database Used:** SQLite (default; may be replaced with PostgreSQL/MySQL for production)\
+\
+### Modules / Functions\
+\
+- General Journal\
+- General Ledger\
+- Cash Receipts\
+- Cash Disbursements\
+- Sales (if applicable)\
+- Purchases (if applicable)\
+- Financial Statements\
+- Trial Balance\
+\
+## Process Flow\
+\
+1. **Source documents received**\
+   - Sales invoices, official receipts, purchase invoices, disbursement vouchers, and other accounting source documents are received and validated.\
+2. **Data entry into system**\
+   - Authorized users encode transactions in the appropriate book (General Journal, Cash Receipts, Cash Disbursements, Sales, Purchases).\
+3. **Automatic posting to ledger**\
+   - Encoded journal lines are posted to account balances in the General Ledger following double-entry rules.\
+4. **Monthly closing**\
+   - Transactions are reviewed, adjusted entries are posted, and the accounting period may be locked after month-end validation.\
+5. **Report generation**\
+   - Trial Balance, ledgers, journals, and financial statement reports are generated from recorded transactions.\
+6. **Annual printing for BIR**\
+   - Books and reports for the taxable year are printed/exported and retained for BIR submission and audit requirements.\
+\
+## System Flow Diagram\
+\
+```mermaid\
+flowchart LR\
+    A[Source Documents] --> B[Data Entry]\
+    B --> C[(Database)]\
+    C --> D[Reports]\
+    D --> E[Printed Books for BIR]\
+```\
+\
+## Current Technical Scope\
+\
+- Chart of Accounts\
+- Tax Codes\
+- Accounting Periods (with lock flag)\
+- Journal Entries\
+- Journal Lines (double-entry validation)\
+- Book classifications:\
+  - General Journal\
+  - General Ledger\
+  - Cash Receipts Book\
+  - Cash Disbursements Book\
+  - Sales Journal\
+  - Purchases Journal\
+\
+## Quick Start\
+\
+1. Activate virtual environment:\
+   ```bash\
+   source .venv/bin/activate\
+   ```\
+2. Install dependencies:\
+   ```bash\
+   pip install -r requirements.txt\
+   ```\
+3. Run migrations:\
+   ```bash\
+   python manage.py migrate\
+   ```\
+4. Create admin user:\
+   ```bash\
+   python manage.py createsuperuser\
+   ```\
+5. Run server:\
+   ```bash\
+   python manage.py runserver\
+   ```\
+\
+## URLs\
+\
+- Dashboard: `http://127.0.0.1:8000/`\
+- Journal Entries: `http://127.0.0.1:8000/entries/`\
+- Django Admin: `http://127.0.0.1:8000/admin/`\
+\
+## Backup & Archival\
+\
+### Backup Procedure\
+\
+Generate timestamped backups of both the SQLite database file and JSON-exported records:\
+\
+```bash\
+python manage.py backup_cas\
+```\
+\
+Optional custom output location:\
+\
+```bash\
+python manage.py backup_cas --output-dir backups/monthly\
+```\
+\
+Output includes:\
+\
+- Database snapshot copy\
+- JSON data export\
+- Backup manifest file\
+\
+### Archival Procedure (Audit Logs)\
+\
+Archive old audit logs (default: older than 365 days) to compressed JSONL:\
+\
+```bash\
+python manage.py archive_audit_logs\
+```\
+\
+Archive logs older than 180 days:\
+\
+```bash\
+python manage.py archive_audit_logs --days 180\
+```\
+\
+Archive and delete rows from database after successful archive write:\
+\
+```bash\
+python manage.py archive_audit_logs --days 365 --delete\
+```\
+\
+Recommended controls:\
+\
+- Keep at least one onsite and one offsite backup copy.\
+- Restrict backup/archive directory access to authorized users only.\
+- Perform restore drill tests at least quarterly.\
+- Maintain retention based on BIR and company data retention policy.\
+\
+## Notes for BIR Compliance\
+\
+This system provides structure for bookkeeping and tax tagging, but full compliance still depends on your implementation of:\
+\
+- BIR report formats and export requirements\
+- Audit trail controls and access management\
+- Data retention and backup policies\
+- Integration with your filing workflow\
+\
+Review current BIR regulations and coordinate with a CPA/tax professional before production use.\
+}

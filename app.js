@@ -6,7 +6,7 @@ const routeQueries = {};
 let resourceContext = null;
 let reportRows = [];
 let reportPayload = null;
-let masterData = { accounts: [], periods: [], taxCodes: [] };
+let masterData = { accounts: [], periods: [], taxCodes: [], withholdingTaxCodes: [], partners: [], inventoryItems: [] };
 let usernameTimer;
 
 const navGroups = [
@@ -22,6 +22,10 @@ const navGroups = [
 			{ route: "/accounts", title: "Chart of accounts", glyph: "04" },
 			{ route: "/periods", title: "Accounting periods", glyph: "05" },
 			{ route: "/tax-codes", title: "Tax codes", glyph: "06" },
+			{ route: "/withholding-tax-codes", title: "CWT ATC codes", glyph: "30" },
+			{ route: "/business-partners", title: "Customers & suppliers", glyph: "27" },
+			{ route: "/inventory-items", title: "Inventory items", glyph: "28" },
+			{ route: "/financial-statement-notes", title: "Statement notes", glyph: "29" },
 		],
 	},
 	{
@@ -68,14 +72,17 @@ const resources = {
 			{ key: "code", label: "Account code", required: true },
 			{ key: "name", label: "Account name", required: true },
 			{ key: "account_type", label: "Type", type: "select", required: true, choices: ["ASSET", "LIABILITY", "EQUITY", "INCOME", "EXPENSE"] },
-			{ key: "notes", label: "Notes", type: "textarea" },
+			{ key: "balance_classification", label: "Current / non-current", type: "select", choices: ["CURRENT", "NONCURRENT", "UNCLASSIFIED"], default: "UNCLASSIFIED" },
+			{ key: "financial_category", label: "Income statement category", type: "select", choices: ["OPERATING", "INVESTING", "FINANCING", "INCOME_TAX", "DISCONTINUED", "OTHER_COMPREHENSIVE", "UNCLASSIFIED"], default: "UNCLASSIFIED" },
+			{ key: "cash_flow_category", label: "Cash-flow category", type: "select", choices: ["OPERATING", "INVESTING", "FINANCING", "UNCLASSIFIED"], default: "UNCLASSIFIED" },
+			{ key: "is_cash_equivalent", label: "Cash or cash equivalent", type: "boolean", default: false },
 			{ key: "is_active", label: "Active", type: "boolean", default: true },
 		],
-		columns: ["code", "name", "account_type", "is_active"],
+		columns: ["code", "name", "account_type", "balance_classification", "financial_category", "cash_flow_category", "is_cash_equivalent", "is_active"],
 	},
 	periods: {
 		title: "Accounting periods",
-		description: "Create periods and lock them after review to prevent further posting.",
+		description: "Generate twelve monthly periods for a fiscal year, then lock or unlock periods manually after review.",
 		endpoint: "periods/",
 		fields: [
 			{ key: "year", label: "Year", type: "number", required: true },
@@ -93,8 +100,65 @@ const resources = {
 			{ key: "description", label: "Description", required: true },
 			{ key: "rate", label: "Rate (%)", type: "number", step: "0.01", required: true },
 			{ key: "is_withholding", label: "Withholding tax", type: "boolean", default: false },
+			{ key: "classification", label: "Tax treatment", type: "select", choices: ["VATABLE", "ZERO_RATED", "EXEMPT", "WITHHOLDING", "OTHER"], default: "OTHER" },
 		],
-		columns: ["code", "description", "rate", "is_withholding"],
+		columns: ["code", "description", "rate", "is_withholding", "classification"],
+	},
+	"withholding-tax-codes": {
+		title: "CWT ATC codes",
+		description: "Maintain the applicable ATC, income-payment classification, and rate. Rates are configured by your accountant; none are assumed by the system.",
+		endpoint: "withholding-tax-codes/",
+		fields: [
+			{ key: "atc_code", label: "ATC code", required: true },
+			{ key: "income_payment_classification", label: "Income-payment classification", required: true },
+			{ key: "description", label: "Description", required: true },
+			{ key: "rate", label: "Rate (%)", type: "number", step: "0.01", required: true },
+			{ key: "is_active", label: "Active", type: "boolean", default: true },
+		],
+		columns: ["atc_code", "income_payment_classification", "description", "rate", "is_active"],
+	},
+	"business-partners": {
+		title: "Customers & suppliers",
+		description: "Maintain customer and supplier identities, TINs, and contact details for credit journals and tax schedules.",
+		endpoint: "business-partners/",
+		fields: [
+			{ key: "code", label: "Partner code", required: true },
+			{ key: "name", label: "Registered name", required: true },
+			{ key: "partner_type", label: "Role", type: "select", choices: ["CUSTOMER", "SUPPLIER", "BOTH"], required: true },
+			{ key: "tin", label: "TIN" },
+			{ key: "address", label: "Address", type: "textarea" },
+			{ key: "email", label: "Email", type: "email" },
+			{ key: "phone", label: "Phone" },
+			{ key: "is_withholding_agent", label: "Buyer is a withholding agent", type: "boolean", default: false },
+			{ key: "is_active", label: "Active", type: "boolean", default: true },
+		],
+		columns: ["code", "name", "partner_type", "tin", "email", "is_withholding_agent", "is_active"],
+	},
+	"inventory-items": {
+		title: "Inventory items",
+		description: "Set up stock items and their inventory control and cost-of-sales accounts. Movements require an explicit specific unit cost.",
+		endpoint: "inventory-items/",
+		fields: [
+			{ key: "code", label: "Item code", required: true },
+			{ key: "name", label: "Item name", required: true },
+			{ key: "unit_of_measure", label: "Unit of measure", required: true, default: "unit" },
+			{ key: "inventory_account", label: "Inventory asset account", type: "relation", required: true },
+			{ key: "cost_of_sales_account", label: "Cost-of-sales account", type: "relation" },
+			{ key: "is_active", label: "Active", type: "boolean", default: true },
+		],
+		columns: ["code", "name", "unit_of_measure", "inventory_account_code", "cost_of_sales_account_code", "is_active"],
+	},
+	"financial-statement-notes": {
+		title: "Financial statement notes",
+		description: "Add numbered disclosures that accompany the system-generated statement schedules for a fiscal year.",
+		endpoint: "financial-statement-notes/",
+		fields: [
+			{ key: "fiscal_year", label: "Fiscal year start", type: "number", required: true },
+			{ key: "note_number", label: "Note number", type: "number", required: true },
+			{ key: "title", label: "Title", required: true },
+			{ key: "content", label: "Disclosure", type: "textarea", required: true },
+		],
+		columns: ["fiscal_year", "note_number", "title", "updated_at"],
 	},
 	"compliance/companies": {
 		title: "Compliance companies",
@@ -174,11 +238,11 @@ const reports = {
 	journal: { title: "Journal report", endpoint: "reports/journal/", filters: ["start_date", "end_date", "book_type", "search"] },
 	"sales-journal": { title: "Sales journal", endpoint: "reports/sales-journal/", filters: ["start_date", "end_date", "search"] },
 	"purchases-journal": { title: "Purchases journal", endpoint: "reports/purchases-journal/", filters: ["start_date", "end_date", "search"] },
-	"inventory-book": { title: "Inventory book", endpoint: "reports/inventory-book/", filters: ["start_date", "end_date", "account_id", "search"] },
+	"inventory-book": { title: "Inventory book", endpoint: "reports/inventory-book/", filters: ["start_date", "end_date", "account_id", "item_id", "search"] },
 	"audit-trail": { title: "Audit trail", endpoint: "reports/audit-trail/", filters: ["start_date", "end_date", "search"] },
 	"tax-summary": { title: "Tax summary", endpoint: "reports/tax-summary/", filters: ["start_date", "end_date", "tax_code", "search"] },
-	ledger: { title: "General ledger", endpoint: "reports/ledger/", filters: ["account_type", "search"] },
-	"trial-balance": { title: "Trial balance", endpoint: "reports/trial-balance/", filters: ["account_type", "search"] },
+	ledger: { title: "General ledger", endpoint: "reports/ledger/", filters: ["account_id", "start_date", "end_date", "account_type", "search"] },
+	"trial-balance": { title: "Trial balance", endpoint: "reports/trial-balance/", filters: ["as_of", "account_type", "search"] },
 	"financial-statements": { title: "Financial statements", endpoint: "reports/financial-statements/", filters: ["start_date", "end_date", "period_id", "report_year"] },
 	"system-generated": { title: "Generated reports", endpoint: "reports/system-generated/", filters: [] },
 	"bir-z-reading": { title: "BIR Z-Reading", endpoint: "reports/bir/z-reading/", filters: ["as_of", "year"] },
@@ -191,13 +255,14 @@ const fieldLabels = {
 	end_date: "To date",
 	book_type: "Book",
 	search: "Search",
-	account_id: "Account ID",
+	account_id: "Account",
 	account_type: "Account type",
 	tax_code: "Tax code",
 	period_id: "Period ID",
 	report_year: "Report year",
-	as_of: "Cut-off date",
+	as_of: "As of date",
 	year: "Taxable year",
+	item_id: "Inventory item",
 };
 
 function esc(value) {
@@ -343,6 +408,10 @@ async function render() {
 		renderLanding();
 		return;
 	}
+	if (route === "/contact") {
+		renderContact();
+		return;
+	}
 	if (!getToken()) {
 		renderAuth();
 		return;
@@ -379,6 +448,7 @@ function renderLanding() {
 			<nav class="landing-nav" aria-label="Main navigation">
 				<a href="#story" data-scroll="story">How it works</a>
 				<a href="#tools" data-scroll="tools">What you can manage</a>
+				<a href="#/contact">Contact</a>
 				<a class="button button--quiet" href="${hasSession ? "#/dashboard" : "#/login"}">${hasSession ? "Open workspace" : "Sign in"}</a>
 			</nav>
 		</header>
@@ -429,11 +499,17 @@ function renderLanding() {
 			<div class="story-intro">
 				<p class="eyebrow">A day in Ana’s business · 00:45</p>
 				<h2>From one receipt<br>to a clearer picture.</h2>
-				<button class="button landing-primary story-demo-button" type="button" data-action="play-demo">Watch Ana’s 50-second demo <span aria-hidden="true">▶</span></button>
 				<p>Follow a familiar purchase from the moment it happens to the moment Ana reviews her books.</p>
 				<a href="${hasSession ? "#/dashboard" : "#/signup"}" class="story-start-link">${hasSession ? "Go to your workspace" : "Start your CAS story"} <span aria-hidden="true">→</span></a>
 			</div>
 			<div class="story-steps">
+				<div class="story-video-panel">
+					<video controls playsinline preload="metadata" aria-label="Ana’s CAS accounting demo">
+						<source src="./assets/ana-cas-demo.mp4" type="video/mp4">
+						Your browser does not support video playback. <a href="./assets/ana-cas-demo.mp4">Open the demo video.</a>
+					</video>
+					<p>Watch Ana record a purchase, keep its receipt, and review her books.</p>
+				</div>
 				<article class="story-step">
 					<div class="story-step-marker"><span>01</span></div>
 					<div class="story-step-time">00:00 — 00:06 <span>THE EVERYDAY MOMENT</span></div>
@@ -481,21 +557,92 @@ function renderLanding() {
 			<p>Computerized accounting for clearer records and confident review.</p>
 			<a href="${hasSession ? "#/dashboard" : "#/login"}">${hasSession ? "Open workspace" : "Sign in"} <span aria-hidden="true">↗</span></a>
 		</footer>
-	</main>
-	<dialog id="demo-dialog" class="demo-dialog" aria-labelledby="demo-dialog-title">
-		<div class="demo-dialog-head">
-			<div><p class="eyebrow">A day in Ana’s business</p><h2 id="demo-dialog-title">One purchase. A clearer picture.</h2></div>
-			<form method="dialog"><button class="button button--quiet button--small" aria-label="Close demo video">Close</button></form>
-		</div>
-		<video controls playsinline preload="none" aria-label="Ana’s CAS accounting demo">
-			<source src="./assets/ana-cas-demo.mp4" type="video/mp4">
-			Your browser does not support video playback. <a href="./assets/ana-cas-demo.mp4">Open the demo video.</a>
-		</video>
-		<p class="demo-dialog-note">See how Ana records a purchase, keeps its receipt, and reviews her books.</p>
-		
-	</dialog>`;
-	root.querySelector("#demo-dialog").addEventListener("close", () => {
-		root.querySelector("#demo-dialog video")?.pause();
+	</main>`;
+}
+
+function renderContact() {
+	const hasSession = Boolean(getToken());
+	root.innerHTML = `<main class="contact-page">
+		<header class="contact-header">
+			<a href="#/" class="landing-brand" aria-label="CAS home">
+				<span class="brand-image-frame"><img class="brand-logo" src="./assets/cas-play-mark.png" alt=""></span>
+				<span><strong>CAS Advace</strong><small>Accounting, made clearer</small></span>
+			</a>
+			<nav class="contact-nav" aria-label="Contact page navigation">
+				<a href="#/">Home</a>
+				<a class="button button--quiet" href="${hasSession ? "#/dashboard" : "#/login"}">${hasSession ? "Open workspace" : "Sign in"}</a>
+			</nav>
+		</header>
+
+		<section class="contact-shell">
+			<aside class="contact-aside">
+				<p class="eyebrow"><span class="eyebrow-dot"></span> Start a conversation</p>
+				<h1>Tell us what<br><em>you need.</em></h1>
+				<p>Questions about CAS, account setup, reports, or compliance? Send a note and our team will respond.</p>
+				<div class="contact-aside-rule"></div>
+				<dl class="contact-details">
+					<div><dt>Best for</dt><dd>Product, setup, and bookkeeping questions</dd></div>
+					<div><dt>Response</dt><dd>Usually within one business day</dd></div>
+				</dl>
+			</aside>
+
+			<div class="contact-main">
+				<div class="contact-card">
+					<div class="contact-card-head">
+						<div><p class="eyebrow">Send an inquiry</p><h2>How can we help?</h2></div>
+						<span class="contact-mark" aria-hidden="true">CAS</span>
+					</div>
+					<div class="notice notice--success" id="contact-success" role="status" hidden></div>
+					<div class="notice notice--error" id="contact-error" role="alert" hidden></div>
+					<form id="contact-form">
+						<div class="contact-form-grid">
+							<div class="field">
+								<label for="contact-name">Name</label>
+								<input id="contact-name" name="name" autocomplete="name" required maxlength="120">
+							</div>
+							<div class="field">
+								<label for="contact-email">Email address</label>
+								<input id="contact-email" name="email" type="email" autocomplete="email" required maxlength="254">
+							</div>
+							<div class="field">
+								<label for="contact-phone">Phone <span>(optional)</span></label>
+								<input id="contact-phone" name="phone" type="tel" autocomplete="tel" maxlength="40">
+							</div>
+							<div class="field">
+								<label for="contact-subject">Subject</label>
+								<select id="contact-subject" name="subject" required>
+									<option value="">Choose a topic</option>
+									<option value="General inquiry">General inquiry</option>
+									<option value="Account setup">Account setup</option>
+									<option value="Journal entries">Journal entries</option>
+									<option value="Reports and financial statements">Reports and financial statements</option>
+									<option value="Compliance and filing">Compliance and filing</option>
+									<option value="Technical support">Technical support</option>
+								</select>
+							</div>
+						</div>
+						<div class="field">
+							<label for="contact-message">Message</label>
+							<textarea id="contact-message" name="message" required maxlength="5000" placeholder="Share a little context so we can point you in the right direction…"></textarea>
+							<p class="field-hint"><span id="contact-message-count">0</span>/5000 characters</p>
+						</div>
+						<div class="contact-consent">
+							<input id="contact-consent" name="consent" type="checkbox" required>
+							<label for="contact-consent">I agree to have CAS use this information to respond to my inquiry.</label>
+						</div>
+						<div class="contact-actions">
+							<button class="button contact-submit" type="submit">Send inquiry <span aria-hidden="true">→</span></button>
+							<a class="contact-back" href="#/">Back to CAS</a>
+						</div>
+					</form>
+				</div>
+			</div>
+		</section>
+	</main>`;
+
+	const message = root.querySelector("#contact-message");
+	message?.addEventListener("input", () => {
+		root.querySelector("#contact-message-count").textContent = String(message.value.length);
 	});
 }
 
@@ -727,8 +874,9 @@ function fieldControl(field, value = "") {
 	if (field.type === "boolean") {
 		return `<select id="${esc(id)}" name="${esc(field.key)}" ${required}><option value="true" ${current === true || current === "true" ? "selected" : ""}>Yes</option><option value="false" ${current === false || current === "false" ? "selected" : ""}>No</option></select>`;
 	}
-	if (field.type === "select") {
-		return `<select id="${esc(id)}" name="${esc(field.key)}" ${required}><option value="">Select…</option>${field.choices.map((choice) => `<option value="${esc(choice)}" ${String(current) === choice ? "selected" : ""}>${esc(choice.replaceAll("_", " "))}</option>`).join("")}</select>`;
+	if (field.type === "select" || field.type === "relation") {
+		const options = field.options || (field.choices || []).map((choice) => ({ value: choice, label: choice.replaceAll("_", " ") }));
+		return `<select id="${esc(id)}" name="${esc(field.key)}" ${required}><option value="">Select…</option>${options.map((option) => `<option value="${esc(option.value)}" ${String(current) === String(option.value) ? "selected" : ""}>${esc(option.label)}</option>`).join("")}</select>`;
 	}
 	const type = field.type || "text";
 	const inputValue = type === "datetime-local" && current ? String(current).slice(0, 16) : current;
@@ -742,17 +890,28 @@ function formFields(config, record = {}) {
 
 function recordDisplay(record, key) {
 	const value = record[key];
-	if (key === "is_locked" || key === "is_active" || key === "is_withholding") {
+	if (key === "is_locked" || key === "is_active" || key === "is_withholding" || key === "is_cash_equivalent") {
 		return `<span class="pill ${value ? "pill--danger" : ""}">${value ? "Yes" : "No"}</span>`;
 	}
 	return esc(formatValue(value));
 }
 
 async function renderResource(key, prefix = "") {
-	const config = resources[key];
+	let config = resources[key];
 	const route = currentRoute();
 	const payload = await loadList(config.endpoint);
 	const records = recordsFrom(payload);
+	if (key === "inventory-items") {
+		const accounts = await fetchAll("accounts/");
+		config = {
+			...config,
+			fields: config.fields.map((field) => field.type === "relation" ? {
+				...field,
+				options: accounts.filter((account) => account.is_active && (field.key !== "inventory_account" || account.account_type === "ASSET") && (field.key !== "cost_of_sales_account" || account.account_type === "EXPENSE"))
+					.map((account) => ({ value: account.id, label: `${account.code} · ${account.name}` })),
+			} : field),
+		};
+	}
 	resourceContext = { key, config, records };
 	const columns = config.columns.map((column) => ({ key: column, label: column.replaceAll("_", " "), render: (row) => recordDisplay(row, column) }));
 	const actions = (row) => `<div class="table-actions">
@@ -760,12 +919,14 @@ async function renderResource(key, prefix = "") {
 		<button class="button button--danger" type="button" data-action="delete-record" data-id="${esc(row.id)}">Delete</button>
 		${key === "compliance/companies" ? `<button class="button button--quiet" type="button" data-action="company-dashboard" data-id="${esc(row.id)}">Dashboard</button>` : ""}
 	</div>`;
+	const formTitle = key === "accounts" ? "Account details" : "Add or update a record";
 	pageSlot(`${prefix}${heading("Records & controls", config.title, config.description)}
+		${key === "periods" ? `<form id="generate-fiscal-year-form" class="filter-row"><div><label for="generate-fiscal-year">Fiscal year start</label><input id="generate-fiscal-year" name="year" type="number" min="2000" max="9999" value="${new Date().getFullYear()}" required></div><div class="toolbar"><button class="button button--small" type="submit">Generate 12 monthly periods</button></div><p class="field-hint">Uses the fiscal-year start month in Business profile. Existing periods and manual lock states are preserved.</p></form>` : ""}
 		<div class="dashboard-grid">
-			${card("Add or update a record", `<form id="resource-form" data-resource="${esc(key)}">
+			${card(formTitle, `<form id="resource-form" data-resource="${esc(key)}">
 				<input type="hidden" name="record_id">
-				<div class="form-grid">${formFields(config)}</div>
-				<div class="form-actions"><button class="button" type="submit">Save record</button><button class="button button--quiet" type="button" data-action="clear-record-form">Clear</button></div>
+				<div class="form-grid${key === "accounts" ? " account-form-grid" : ""}">${formFields(config)}</div>
+				<div class="form-actions"><button class="button" type="submit">${key === "accounts" ? "Save account" : "Save record"}</button><button class="button button--quiet" type="button" data-action="clear-record-form">Clear</button></div>
 			</form>`)}
 			${card("Record list", `<div class="table-wrap">${tableMarkup(records, columns, actions)}</div>${pager(payload, route)}`)}
 		</div>`);
@@ -776,34 +937,93 @@ function bookOptions(selected = "") {
 	return types.map(([value, label]) => `<option value="${value}" ${selected === value ? "selected" : ""}>${label}</option>`).join("");
 }
 
+function updateBookPartyFields(form) {
+	if (!form) return;
+	const bookType = form.querySelector('[name="book_type"]')?.value;
+	const settlementField = form.querySelector("[data-settlement-field]");
+	const customerField = form.querySelector("[data-customer-field]");
+	const supplierField = form.querySelector("[data-supplier-field]");
+	const cwtFields = form.querySelectorAll("[data-cwt-fields]");
+	const settlement = form.querySelector('[name="settlement_type"]');
+	const customer = form.querySelector('[name="customer_id"]');
+	const supplier = form.querySelector('[name="supplier_id"]');
+	const isSales = bookType === "SJ";
+	const isPurchases = bookType === "PJ";
+	const wasSpecialBook = ["SJ", "PJ"].includes(form.dataset.lastBookType);
+	if ((isSales || isPurchases) && !wasSpecialBook && !settlement.value) {
+		settlement.value = "CREDIT";
+	}
+	form.dataset.lastBookType = bookType;
+	settlementField.hidden = !(isSales || isPurchases);
+	customerField.hidden = !isSales;
+	supplierField.hidden = !isPurchases;
+	settlement.required = isSales || isPurchases;
+	customer.required = isSales && settlement.value === "CREDIT";
+	supplier.required = isPurchases && settlement.value === "CREDIT";
+	const showCwtFields = (isSales || isPurchases) && settlement.value === "CREDIT";
+	cwtFields.forEach((field) => { field.hidden = !showCwtFields; });
+	if (!showCwtFields) {
+		form.querySelector('[name="withholding_tax_code_id"]').value = "";
+		form.querySelector('[name="cwt_tax_base"]').value = "0.00";
+	}
+	if (!isSales && !isPurchases) {
+		settlement.value = "";
+	}
+	if (!isSales) customer.value = "";
+	if (!isPurchases) supplier.value = "";
+}
+
 function lineRowMarkup() {
 	const accounts = masterData.accounts.filter((account) => account.is_active).map((account) => `<option value="${esc(account.id)}">${esc(account.code)} · ${esc(account.name)}</option>`).join("");
 	const taxes = masterData.taxCodes.map((tax) => `<option value="${esc(tax.id)}">${esc(tax.code)} · ${esc(tax.rate)}%</option>`).join("");
+	const items = masterData.inventoryItems.filter((item) => item.is_active).map((item) => `<option value="${esc(item.id)}">${esc(item.code)} · ${esc(item.name)}</option>`).join("");
+	const movementTypes = ["RECEIPT", "ISSUE", "CUSTOMER_RETURN", "SUPPLIER_RETURN", "ADJUSTMENT_IN", "ADJUSTMENT_OUT"]
+		.map((type) => `<option value="${type}">${type.replaceAll("_", " ").toLowerCase()}</option>`).join("");
 	return `<div class="line-row">
 		<select name="account" required aria-label="Account"><option value="">Account…</option>${accounts}</select>
 		<input name="particulars" aria-label="Particulars" placeholder="Particulars">
 		<input name="debit_amount" type="number" min="0" step="0.01" value="0.00" aria-label="Debit">
 		<input name="credit_amount" type="number" min="0" step="0.01" value="0.00" aria-label="Credit">
 		<select name="tax_code" aria-label="Tax code"><option value="">No tax</option>${taxes}</select>
+		<select name="inventory_item" aria-label="Inventory item"><option value="">No inventory item</option>${items}</select>
+		<select name="inventory_movement_type" aria-label="Inventory movement"><option value="">Movement…</option>${movementTypes}</select>
+		<input name="inventory_quantity" type="number" min="0" step="0.0001" aria-label="Quantity" placeholder="Qty">
+		<input name="inventory_unit_cost" type="number" min="0" step="0.000001" aria-label="Specific unit cost" placeholder="Unit cost">
 		<button class="button button--quiet button--small" type="button" data-action="remove-line" aria-label="Remove journal line">×</button>
 	</div>`;
 }
 
 async function renderEntries() {
-	const [entriesPayload, accounts, periodsList, taxCodes] = await Promise.all([
+	const [entriesPayload, accounts, periodsList, taxCodes, withholdingTaxCodes, partners, inventoryItems] = await Promise.all([
 		loadList("journal-entries/"),
 		fetchAll("accounts/"),
 		fetchAll("periods/"),
 		fetchAll("tax-codes/"),
+		fetchAll("withholding-tax-codes/"),
+		fetchAll("business-partners/"),
+		fetchAll("inventory-items/"),
 	]);
 	const entries = recordsFrom(entriesPayload);
 	masterData = {
 		accounts,
 		periods: periodsList,
 		taxCodes,
+		withholdingTaxCodes,
+		partners,
+		inventoryItems,
 	};
 	const periods = masterData.periods.filter((period) => !period.is_locked).map((period) => `<option value="${esc(period.id)}">${esc(period.label || `${period.year}-${period.month}`)}</option>`).join("");
 	const accountsReady = masterData.accounts.filter((account) => account.is_active).length > 1 && masterData.periods.some((period) => !period.is_locked);
+	const customers = partners.filter((partner) => partner.is_active && ["CUSTOMER", "BOTH"].includes(partner.partner_type));
+	const suppliers = partners.filter((partner) => partner.is_active && ["SUPPLIER", "BOTH"].includes(partner.partner_type));
+	const customerOptions = customers.map((partner) => `<option value="${esc(partner.id)}">${esc(partner.code)} · ${esc(partner.name)}${partner.is_withholding_agent ? " · withholding agent" : ""}</option>`).join("");
+	const supplierOptions = suppliers.map((partner) => `<option value="${esc(partner.id)}">${esc(partner.code)} · ${esc(partner.name)}</option>`).join("");
+	const cwtCodeOptions = withholdingTaxCodes.filter((code) => code.is_active).map((code) => `<option value="${esc(code.id)}">${esc(code.atc_code)} · ${esc(code.rate)}% · ${esc(code.income_payment_classification)}</option>`).join("");
+	const narrativeExamples = [
+		{ label: "Cash expense", text: "Paid PHP 3,000 for office supplies in cash" },
+		{ label: "Debit-card expense", text: "Paid PHP 3,000 for office supplies by debit card" },
+		{ label: "Inventory on credit", text: "Purchased PHP 8,000 of inventory on credit" },
+	];
 	pageSlot(`${heading("Books of accounts", "Journal entries", "Record balanced transactions, attach source documents, or use narrative entry assistance.",
 		'<a class="button button--quiet" href="#/receipts">Manage receipts</a>')}
 		${!accountsReady ? `<div class="notice">Create at least two active accounts and an unlocked accounting period before posting entries. Start with <a href="#/accounts">the chart of accounts</a> and <a href="#/periods">accounting periods</a>.</div>` : ""}
@@ -814,16 +1034,27 @@ async function renderEntries() {
 					<div class="field"><label>Accounting period</label><select name="period_id" required><option value="">Select period…</option>${periods}</select></div>
 					<div class="field"><label>Transaction date</label><input type="date" name="transaction_date" value="${todayLocal()}" required></div>
 					<div class="field"><label>Reference number</label><input name="reference_no" maxlength="50"></div>
+					<div class="field" data-settlement-field hidden><label>Settlement</label><select name="settlement_type"><option value="">Select…</option><option value="CREDIT" selected>Credit</option><option value="CASH">Cash</option></select></div>
+					<div class="field" data-customer-field hidden><label>Customer</label><select name="customer_id"><option value="">Select customer…</option>${customerOptions}</select></div>
+					<div class="field" data-supplier-field hidden><label>Supplier</label><select name="supplier_id"><option value="">Select supplier…</option>${supplierOptions}</select></div>
+					<div class="field" data-cwt-fields hidden><label>Creditable withholding ATC</label><select name="withholding_tax_code_id"><option value="">No CWT</option>${cwtCodeOptions}</select></div>
+					<div class="field" data-cwt-fields hidden><label>CWT tax base (PHP)</label><input name="cwt_tax_base" type="number" min="0" step="0.01" value="0.00"><p class="field-hint">Separate from sales, discounts, and VAT base. Sales CWT is only recognized after payment and Form 2307.</p></div>
 				</div>
 				<div class="field"><label>Description</label><textarea name="description" rows="2" required></textarea></div>
 				<div class="card-head"><h3>Journal lines</h3><button class="button button--quiet button--small" type="button" data-action="add-line">Add line</button></div>
 				<div class="line-editor" id="line-editor">${lineRowMarkup()}${lineRowMarkup()}</div>
+				<p class="field-hint">Inventory receipts/issues/returns/adjustments require an item, quantity, movement type, and specific unit cost matching the stock-account amount. An issue also requires a matching debit to that item's cost-of-sales account. CWT options appear for credit sales and purchases; B2B alone does not make a sale subject to CWT.</p>
 				<div class="field"><label>Receipt or invoice image (optional)</label><input type="file" name="receipt_image" accept="image/*"></div>
 				<div class="form-actions"><button class="button" type="submit" ${accountsReady ? "" : "disabled"}>Post entry</button></div>
 			</form>`)}
 			${card("Narrative assistant", `<form id="narrative-form">
 				<div class="field"><label>Describe the transaction</label><textarea name="transaction_text" rows="5" required placeholder="Paid 3,000 for office supplies in cash on 2026-02-19"></textarea>
 					<p class="field-hint">The assistant prepares the entry from text. Review the posted entry and attach source images from Receipts &amp; invoices.</p>
+					<div class="narrative-examples" role="group" aria-label="Narrative examples">
+						<span class="field-hint">Try a sample:</span>
+						${narrativeExamples.map((example) => `<button class="button button--quiet button--small" type="button" data-action="narrative-example" data-example="${esc(example.text)}">${esc(example.label)}</button>`).join("")}
+					</div>
+					<p class="field-hint">Cash uses the cash account; debit card uses a bank account; “on credit” uses Accounts Payable. Credit cards are not mapped separately by the current backend.</p>
 				</div><button class="button button--quiet" type="submit">Create from narrative</button>
 			</form>`)}
 		</div>
@@ -836,9 +1067,10 @@ async function renderEntries() {
 			{ key: "total_credit", label: "Credit" },
 			{ key: "is_voided", label: "Status", render: (entry) => `<span class="pill ${entry.is_voided ? "pill--danger" : ""}">${entry.is_voided ? "Voided" : "Posted"}</span>` },
 		], (entry) => entry.is_voided ? "" : `<button class="button button--danger" type="button" data-action="void-entry" data-id="${esc(entry.id)}">Void</button>`))}${pager(entriesPayload)}`);
+	updateBookPartyFields(root.querySelector("#journal-form"));
 }
 
-function filterMarkup(fields, values = {}) {
+function filterMarkup(fields, values = {}, accountOptions = [], periodOptions = [], taxCodeOptions = [], itemOptions = []) {
 	return `<form id="report-filter" class="filter-row">
 		${fields.map((key) => {
 			const type = ["start_date", "end_date", "as_of"].includes(key) ? "date" : "text";
@@ -846,6 +1078,11 @@ function filterMarkup(fields, values = {}) {
 			let control;
 			if (key === "book_type") control = `<select name="${key}"><option value="">All books</option>${bookOptions(values[key] || "")}</select>`;
 			else if (key === "account_type") control = `<select name="${key}"><option value="">All account types</option>${["ASSET", "LIABILITY", "EQUITY", "INCOME", "EXPENSE"].map((item) => `<option ${values[key] === item ? "selected" : ""}>${item}</option>`).join("")}</select>`;
+			else if (key === "account_id") control = `<select name="${key}"><option value="">All accounts</option>${accountOptions.map((account) => `<option value="${esc(account.id)}" ${String(values[key] || "") === String(account.id) ? "selected" : ""}>${esc(account.code)} — ${esc(account.name)}</option>`).join("")}</select>`;
+			else if (key === "item_id") control = `<select name="${key}"><option value="">All inventory items</option>${itemOptions.map((item) => `<option value="${esc(item.id)}" ${String(values[key] || "") === String(item.id) ? "selected" : ""}>${esc(item.code)} — ${esc(item.name)}</option>`).join("")}</select>`;
+			else if (key === "period_id") control = `<select name="${key}"><option value="">Default date range</option>${periodOptions.map((period) => `<option value="${esc(period.id)}" ${String(values[key] || "") === String(period.id) ? "selected" : ""}>${esc(period.label || `${period.year}-${String(period.month).padStart(2, "0")}`)} · ${esc(period.start_date)} – ${esc(period.end_date)}</option>`).join("")}</select>`;
+			else if (key === "tax_code") control = `<select name="${key}"><option value="">All tax codes</option>${taxCodeOptions.map((taxCode) => `<option value="${esc(taxCode.code)}" ${values[key] === taxCode.code ? "selected" : ""}>${esc(taxCode.code)} — ${esc(taxCode.description)}</option>`).join("")}</select>`;
+			else if (key === "report_year") control = `<input name="${key}" type="number" value="${esc(value)}">`;
 			else control = `<input name="${key}" type="${type}" value="${esc(value)}">`;
 			return `<div><label>${esc(fieldLabels[key] || key)}</label>${control}</div>`;
 		}).join("")}
@@ -876,11 +1113,378 @@ function genericObjectTable(rows) {
 	return tableMarkup(rows, columns, null);
 }
 
-function reportMetrics(payload) {
+function reportMetrics(payload, slug) {
+	const moneyMetric = (label, value) => metric(label, dashboardCurrency(value));
+	const countMetric = (label, value) => metric(label, formatValue(value));
+	if (slug === "journal" || slug === "sales-journal" || slug === "purchases-journal") {
+		return [
+			countMetric("Posted entries", payload?.posted_entry_count),
+			countMetric("Voided entries", payload?.voided_entry_count),
+			moneyMetric("Posted debits", payload?.total_debit),
+			moneyMetric("Posted credits", payload?.total_credit),
+		].join("");
+	}
+	if (slug === "inventory-book") {
+		return [
+			moneyMetric("Inventory debits", payload?.total_debit),
+			moneyMetric("Inventory credits", payload?.total_credit),
+			countMetric("Tracked items", payload?.item_summary_rows?.length || 0),
+			countMetric("Transactions", payload?.count || 0),
+		].join("");
+	}
+	if (slug === "tax-summary") {
+		return [
+			moneyMetric("Taxable bases", payload?.total_base),
+			moneyMetric("Estimated tax", payload?.estimated_tax_total),
+			moneyMetric("Recognized CWT", payload?.recognized_cwt_total),
+			countMetric("Tagged lines", payload?.count || 0),
+			countMetric("CWT events", payload?.cwt_rows?.length || 0),
+		].join("");
+	}
+	if (slug === "ledger") {
+		if (payload?.account_summary?.account_id) {
+			return [
+				moneyMetric("Opening balance", payload.opening_balance),
+				moneyMetric("Period debits", payload.total_debit),
+				moneyMetric("Period credits", payload.total_credit),
+				moneyMetric("Closing balance", payload.closing_balance),
+			].join("");
+		}
+		return countMetric("Accounts", payload?.count || 0);
+	}
+	if (slug === "trial-balance") {
+		return [
+			moneyMetric("Debit balances", payload?.total_debit),
+			moneyMetric("Credit balances", payload?.total_credit),
+			moneyMetric("Difference", payload?.difference),
+			countMetric("As of", payload?.as_of),
+		].join("");
+	}
+	if (slug === "financial-statements") {
+		return [
+			moneyMetric("Revenue", payload?.gross_revenue),
+			moneyMetric("Expenses", payload?.total_expense),
+			moneyMetric("Net income", payload?.net_income),
+			moneyMetric("Assets", payload?.total_assets),
+			moneyMetric("Liabilities", payload?.total_liabilities),
+			moneyMetric("Equity", payload?.total_equity),
+		].join("");
+	}
+	if (slug === "audit-trail") return `${countMetric("Audit events", payload?.count || 0)}${countMetric("Hash chain", payload?.integrity?.is_valid ? "Valid" : "Failed")}`;
+	if (slug === "system-generated") return countMetric("Available reports", payload?.count || payload?.results?.length || 0);
 	if (!payload || typeof payload !== "object" || Array.isArray(payload)) return "";
-	const excluded = new Set(["results", "entries", "rows", "headers", "links", "filters", "definitions", "emptyEntryNumbers", "quarterly_reports"]);
+	const excluded = new Set(["results", "entries", "rows", "headers", "links", "filters", "definitions", "emptyEntryNumbers", "quarterly_reports", "summary_rows", "report_note", "report", "report_header"]);
 	const items = Object.entries(payload).filter(([key, value]) => !excluded.has(key) && ["string", "number", "boolean"].includes(typeof value));
 	return items.slice(0, 8).map(([key, value]) => metric(key.replaceAll("_", " ").replace(/[A-Z]/g, (char) => ` ${char}`).trim(), value)).join("");
+}
+
+function reportMoneyColumn(key, label) {
+	return { key, label, render: (row) => esc(dashboardCurrency(row[key])) };
+}
+
+function reportNote(payload) {
+	return payload?.report_note ? `<p class="report-note" role="note">${esc(payload.report_note)}</p>` : "";
+}
+
+function reportHeaderCard(payload) {
+	const header = payload?.report_header;
+	if (!header) return "";
+	const status = header.header_complete
+		? `<span class="pill">Header complete</span>`
+		: `<span class="pill pill--danger">Missing ${header.missing_fields.length} BIR header field(s)</span>`;
+	return card("CAS report header", `
+		<div class="report-header-grid">
+			<div><span>Registered name</span><strong>${esc(header.registered_name || "Not configured")}</strong></div>
+			<div><span>Registered address</span><strong>${esc(header.registered_address || "Not configured")}</strong></div>
+			<div><span>TIN / branch</span><strong>${esc([header.tin, header.tin_branch].filter(Boolean).join(" / ") || "Not configured")}</strong></div>
+			<div><span>ACCN / PTU</span><strong>${esc([header.accreditation_number, header.permit_to_use_number].filter(Boolean).join(" / ") || "Not configured")}</strong></div>
+			<div><span>Report period</span><strong>${esc(header.period?.start_date || "—")} – ${esc(header.period?.end_date || "—")}</strong></div>
+			<div><span>Generated</span><strong>${esc(header.generated_at || "—")} · ${esc(header.generated_by || "")}</strong></div>
+		</div>
+		${status}
+		${header.missing_fields?.length ? `<p class="field-hint">Complete in Business profile: ${esc(header.missing_fields.join(", "))}.</p>` : ""}
+		<p class="field-hint">${esc(header.compliance_note || "")}</p>`);
+}
+
+function reportBody(slug, payload, rows) {
+	const amountColumn = (key = "amount") => reportMoneyColumn(key, "Amount");
+	if (slug === "journal" || slug === "sales-journal" || slug === "purchases-journal") {
+		const entries = rows;
+		const lines = entries.flatMap((entry) => (entry.lines || []).map((line) => ({
+			entry_no: entry.entry_no,
+			transaction_date: entry.transaction_date,
+			account_code: line.account?.code,
+			account_name: line.account?.name,
+			particulars: line.particulars || entry.description,
+			debit_amount: line.debit_amount,
+			credit_amount: line.credit_amount,
+		})));
+		return `${card("Journal entries", tableMarkup(entries, [
+			{ key: "entry_no", label: "Entry" },
+			{ key: "transaction_date", label: "Date" },
+			{ key: "reference_no", label: "Reference" },
+			{ key: "book_type_display", label: "Book" },
+			{ key: "settlement_type", label: "Settlement", render: (entry) => esc(entry.settlement_type || "Unclassified") },
+			{ key: "partner", label: "Customer / supplier", render: (entry) => esc(entry.customer?.name || entry.supplier?.name || "—") },
+			{ key: "description", label: "Description" },
+			reportMoneyColumn("total_debit", "Debit"),
+			reportMoneyColumn("total_credit", "Credit"),
+			{ key: "is_voided", label: "Status", render: (entry) => `<span class="pill ${entry.is_voided ? "pill--danger" : ""}">${entry.is_voided ? "Voided" : "Posted"}</span>` },
+		]))}
+		${card("Journal lines", tableMarkup(lines, [
+			{ key: "entry_no", label: "Entry" },
+			{ key: "transaction_date", label: "Date" },
+			{ key: "account_code", label: "Account" },
+			{ key: "account_name", label: "Account name" },
+			{ key: "particulars", label: "Particulars" },
+			{ key: "inventory_item", label: "Inventory item", render: (line) => esc(line.inventory_item?.name || "—") },
+			{ key: "inventory_quantity", label: "Quantity" },
+			{ key: "inventory_unit_cost", label: "Specific unit cost", render: (line) => line.inventory_unit_cost == null ? "—" : esc(dashboardCurrency(line.inventory_unit_cost)) },
+			reportMoneyColumn("debit_amount", "Debit"),
+			reportMoneyColumn("credit_amount", "Credit"),
+		]))}${payload?.count !== undefined ? `<p class="field-hint">Showing ${Math.min(payload.count, entries.length)} of ${esc(payload.count)} entries.</p>${pager(payload)}` : ""}`;
+	}
+	if (slug === "inventory-book") {
+		return `${card("Item balances", tableMarkup(payload?.item_summary_rows || [], [
+			{ key: "item_code", label: "Item" },
+			{ key: "item_name", label: "Description" },
+			{ key: "unit_of_measure", label: "Unit" },
+			{ key: "opening_quantity", label: "Opening qty" },
+			{ key: "quantity_received_issued", label: "Net movement" },
+			{ key: "closing_quantity", label: "Closing qty" },
+			reportMoneyColumn("closing_value", "Closing value"),
+		]))}
+		${card("Inventory control-account balances", tableMarkup(payload?.summary_rows || [], [
+			{ key: "account_code", label: "Account" },
+			{ key: "account_name", label: "Account name" },
+			reportMoneyColumn("opening_balance", "Opening"),
+			reportMoneyColumn("total_debit", "Debits"),
+			reportMoneyColumn("total_credit", "Credits"),
+			reportMoneyColumn("closing_balance", "Closing"),
+		]))}
+		${card("Inventory control-account activity", tableMarkup(rows, [
+			{ key: "transaction_date", label: "Date" },
+			{ key: "entry_no", label: "Entry" },
+			{ key: "account_code", label: "Account" },
+			{ key: "item_code", label: "Item" },
+			{ key: "movement_type", label: "Movement" },
+			{ key: "quantity", label: "Qty" },
+			{ key: "unit_cost", label: "Specific cost" },
+			{ key: "account_name", label: "Account name" },
+			{ key: "particulars", label: "Particulars" },
+			reportMoneyColumn("debit_amount", "Debit"),
+			reportMoneyColumn("credit_amount", "Credit"),
+			reportMoneyColumn("balance_after", "Balance"),
+		]))}${pager(payload)}`;
+	}
+	if (slug === "audit-trail") {
+		const integrity = payload?.integrity;
+		return `${card("Hash-chain verification", `<p>${integrity?.is_valid ? `<span class="pill">Chain valid</span>` : `<span class="pill pill--danger">Integrity failure</span>`} ${esc(integrity?.checked_events || 0)} events checked${integrity?.first_invalid_sequence ? ` · first invalid sequence ${esc(integrity.first_invalid_sequence)}` : ""}</p><p class="field-hint">${esc(payload?.immutability_note || "")}</p>`)}
+		${card("Audit events", tableMarkup(rows, [
+			{ key: "sequence", label: "Sequence" },
+			{ key: "performed_at", label: "When" },
+			{ key: "action", label: "Action" },
+			{ key: "object_repr", label: "Record" },
+			{ key: "object_id", label: "Record ID" },
+			{ key: "changes", label: "Changes" },
+			{ key: "performed_by", label: "Performed by" },
+			{ key: "event_hash", label: "Event hash" },
+		]))}${pager(payload)}`;
+	}
+	if (slug === "tax-summary") {
+		return `${card("Tax-code totals", tableMarkup(payload?.summary_rows || [], [
+			{ key: "tax_code", label: "Tax code" },
+			{ key: "description", label: "Description" },
+			{ key: "classification", label: "Treatment" },
+			{ key: "rate", label: "Rate (%)" },
+			{ key: "is_withholding", label: "Withholding" },
+			{ key: "line_count", label: "Tagged lines" },
+			reportMoneyColumn("base_total", "Taxable base"),
+			reportMoneyColumn("estimated_tax", "Estimated tax"),
+		]))}
+		${card("Summary List of Sales (SLS)", tableMarkup(payload?.sls_rows || [], [
+			{ key: "transaction_date", label: "Date" },
+			{ key: "invoice_number", label: "Invoice" },
+			{ key: "partner_name", label: "Customer" },
+			{ key: "partner_tin", label: "Customer TIN" },
+			{ key: "tax_classification", label: "Treatment" },
+			reportMoneyColumn("base_amount", "Sales base"),
+			reportMoneyColumn("estimated_tax", "Output tax estimate"),
+		]))}
+		${card("Summary List of Purchases (SLP)", tableMarkup(payload?.slp_rows || [], [
+			{ key: "transaction_date", label: "Date" },
+			{ key: "invoice_number", label: "Invoice" },
+			{ key: "partner_name", label: "Supplier" },
+			{ key: "partner_tin", label: "Supplier TIN" },
+			{ key: "tax_classification", label: "Treatment" },
+			reportMoneyColumn("base_amount", "Purchase base"),
+			reportMoneyColumn("estimated_tax", "Input tax estimate"),
+		]))}
+		${card("Withholding tax schedule (SAWT support)", tableMarkup(payload?.sawt_rows || [], [
+			{ key: "transaction_date", label: "Date" },
+			{ key: "invoice_number", label: "Reference" },
+			{ key: "partner_name", label: "Counterparty" },
+			{ key: "partner_tin", label: "TIN" },
+			{ key: "tax_code", label: "Tax code" },
+			reportMoneyColumn("base_amount", "Income payment base"),
+			reportMoneyColumn("estimated_tax", "Withholding estimate"),
+		]))}
+		${card("Creditable withholding tax — Form 2307 and credit memos", tableMarkup(payload?.cwt_rows || [], [
+			{ key: "tax_point_date", label: "Tax point date" },
+			{ key: "invoice_number", label: "Invoice" },
+			{ key: "partner_name", label: "Customer / supplier" },
+			{ key: "partner_tin", label: "TIN" },
+			{ key: "event_type", label: "Event" },
+			{ key: "tax_point", label: "Recognition" },
+			{ key: "atc_code", label: "ATC" },
+			reportMoneyColumn("tax_base", "Tax base"),
+			{ key: "rate", label: "Rate (%)" },
+			reportMoneyColumn("cwt_amount", "CWT"),
+			{ key: "certificate_number", label: "Form 2307 no." },
+			{ key: "credit_memo_number", label: "Credit memo no." },
+		]))}
+		${card("Tagged journal lines", tableMarkup(rows, [
+			{ key: "transaction_date", label: "Date" },
+			{ key: "entry_no", label: "Entry" },
+			{ key: "account_code", label: "Account" },
+			{ key: "account_name", label: "Account name" },
+			{ key: "tax_code", label: "Tax code" },
+			reportMoneyColumn("base_amount", "Base"),
+			reportMoneyColumn("estimated_tax", "Estimated tax"),
+			{ key: "is_voided", label: "Status", render: (row) => row.is_voided ? `<span class="pill pill--danger">Voided</span>` : `<span class="pill">Posted</span>` },
+		]))}${pager(payload)}`;
+	}
+	if (slug === "ledger") {
+		if (payload?.account_summary?.account_id) {
+			return `${card(`${payload.account_summary.account_code} · ${payload.account_summary.account_name}`, tableMarkup(rows, [
+				{ key: "transaction_date", label: "Date" },
+				{ key: "entry_no", label: "Entry" },
+				{ key: "reference_no", label: "Reference" },
+				{ key: "particulars", label: "Particulars" },
+				reportMoneyColumn("debit_amount", "Debit"),
+				reportMoneyColumn("credit_amount", "Credit"),
+				reportMoneyColumn("running_balance", "Running balance"),
+			]))}${pager(payload)}`;
+		}
+		return `${card("Ledger account balances", tableMarkup(rows, [
+			{ key: "account_code", label: "Account" },
+			{ key: "account_name", label: "Account name" },
+			{ key: "account_type", label: "Type" },
+			reportMoneyColumn("opening_balance", "Opening"),
+			reportMoneyColumn("total_debit", "Debits"),
+			reportMoneyColumn("total_credit", "Credits"),
+			reportMoneyColumn("closing_balance", "Closing"),
+		]))}${pager(payload)}`;
+	}
+	if (slug === "trial-balance") {
+		const status = payload?.filtered
+			? `<span class="pill">Filtered subset</span>`
+			: payload?.is_balanced
+				? `<span class="pill">In balance</span>`
+				: `<span class="pill pill--danger">Out of balance</span>`;
+		return `${card(`Balances as of ${esc(payload?.as_of || "")} ${status}`, tableMarkup(rows, [
+			{ key: "account_code", label: "Account" },
+			{ key: "account_name", label: "Account name" },
+			{ key: "account_type", label: "Type" },
+			reportMoneyColumn("debit_balance", "Debit"),
+			reportMoneyColumn("credit_balance", "Credit"),
+		]))}${pager(payload)}`;
+	}
+	if (slug === "financial-statements") {
+		const accountColumns = [
+			{ key: "account_code", label: "Account" },
+			{ key: "account_name", label: "Account name" },
+			amountColumn(),
+		];
+		const balanceStatus = payload?.is_balance_sheet_balanced
+			? `<span class="pill">Balances</span>`
+			: `<span class="pill pill--danger">Difference ${esc(dashboardCurrency(payload?.balance_sheet_difference))}</span>`;
+		const position = payload?.financial_position || {};
+		const income = payload?.comprehensive_income_statement || {};
+		const changes = payload?.statement_of_changes_in_equity || {};
+		const cashFlow = payload?.statement_of_cash_flows || {};
+		return `${card(`Statement of comprehensive income · ${esc(payload?.report_period?.start_date || "")} to ${esc(payload?.report_period?.end_date || "")}`, `
+			${card("Revenue", tableMarkup(payload?.income_by_account || [], accountColumns))}
+			${card("Expenses", tableMarkup(payload?.expense_by_account || [], accountColumns))}
+			<div class="report-total"><span>Operating profit</span><strong>${esc(dashboardCurrency(income.operating_profit))}</strong></div>
+			<div class="report-total"><span>Profit before tax</span><strong>${esc(dashboardCurrency(income.profit_before_tax))}</strong></div>
+			<div class="report-total"><span>Profit for period</span><strong>${esc(dashboardCurrency(income.profit_for_period))}</strong></div>
+			<div class="report-total"><span>Other comprehensive income</span><strong>${esc(dashboardCurrency(income.other_comprehensive_income))}</strong></div>
+			<div class="report-total"><span>Total comprehensive income</span><strong>${esc(dashboardCurrency(income.total_comprehensive_income))}</strong></div>
+			<p class="field-hint">${esc(income.presentation_standard || "")}. Unclassified accounts: ${esc((payload?.missing_account_classifications || []).join(", ") || "none")}.</p>`)}
+			${card(`Statement of financial position · as of ${esc(payload?.balance_sheet_as_of || "")} ${balanceStatus}`, `
+				${card("Current assets", tableMarkup(position.current_assets || [], accountColumns))}
+				${card("Non-current assets", tableMarkup(position.noncurrent_assets || [], accountColumns))}
+				${card("Unclassified assets", tableMarkup(position.unclassified_assets || [], accountColumns))}
+				<div class="report-total"><span>Total assets</span><strong>${esc(dashboardCurrency(payload?.total_assets))}</strong></div>
+				${card("Current liabilities", tableMarkup(position.current_liabilities || [], accountColumns))}
+				${card("Non-current liabilities", tableMarkup(position.noncurrent_liabilities || [], accountColumns))}
+				${card("Unclassified liabilities", tableMarkup(position.unclassified_liabilities || [], accountColumns))}
+				<div class="report-total"><span>Total liabilities</span><strong>${esc(dashboardCurrency(payload?.total_liabilities))}</strong></div>
+				${card("Equity accounts", tableMarkup(payload?.equity_by_account || [], accountColumns))}
+				<div class="report-total"><span>Recorded equity</span><strong>${esc(dashboardCurrency(payload?.recorded_equity))}</strong></div>
+				<div class="report-total"><span>Accumulated earnings through date</span><strong>${esc(dashboardCurrency(payload?.earnings_to_date))}</strong></div>
+				<div class="report-total"><span>Total equity</span><strong>${esc(dashboardCurrency(payload?.total_equity))}</strong></div>
+				<div class="report-total"><span>Liabilities and equity</span><strong>${esc(dashboardCurrency(payload?.total_liabilities_and_equity))}</strong></div>`)}
+			${card("Statement of changes in equity", `<div class="report-total"><span>Opening equity</span><strong>${esc(dashboardCurrency(changes.opening_equity))}</strong></div>
+				<div class="report-total"><span>Owner contributions / other movements</span><strong>${esc(dashboardCurrency(changes.owner_contributions_and_other_movements))}</strong></div>
+				<div class="report-total"><span>Profit for period</span><strong>${esc(dashboardCurrency(changes.profit_for_period))}</strong></div>
+				<div class="report-total"><span>Other comprehensive income</span><strong>${esc(dashboardCurrency(changes.other_comprehensive_income))}</strong></div>
+				<div class="report-total"><span>Closing equity</span><strong>${esc(dashboardCurrency(changes.closing_equity))}</strong></div>
+				${tableMarkup(changes.account_movements || [], [
+					{ key: "account_code", label: "Equity account" },
+					{ key: "account_name", label: "Name" },
+					reportMoneyColumn("opening_balance", "Opening"),
+					reportMoneyColumn("period_movement", "Movement"),
+					reportMoneyColumn("closing_balance", "Closing"),
+				])}`)}
+			${card("Statement of cash flows · direct method", `<div class="report-total"><span>Operating activities</span><strong>${esc(dashboardCurrency(cashFlow.operating_activities))}</strong></div>
+				<div class="report-total"><span>Investing activities</span><strong>${esc(dashboardCurrency(cashFlow.investing_activities))}</strong></div>
+				<div class="report-total"><span>Financing activities</span><strong>${esc(dashboardCurrency(cashFlow.financing_activities))}</strong></div>
+				<div class="report-total"><span>Unclassified cash flows</span><strong>${esc(dashboardCurrency(cashFlow.unclassified_activities))}</strong></div>
+				<div class="report-total"><span>Opening / closing cash</span><strong>${esc(dashboardCurrency(cashFlow.opening_cash_and_cash_equivalents))} / ${esc(dashboardCurrency(cashFlow.closing_cash_and_cash_equivalents))}</strong></div>
+				<div class="report-total"><span>Reconciliation</span><strong>${esc(dashboardCurrency(cashFlow.reconciliation_difference))} ${cashFlow.is_reconciled ? "· reconciled" : "· review required"}</strong></div>
+				${tableMarkup(cashFlow.rows || [], [
+					{ key: "transaction_date", label: "Date" },
+					{ key: "entry_no", label: "Entry" },
+					{ key: "description", label: "Description" },
+					reportMoneyColumn("net_cash_flow", "Net cash"),
+					{ key: "category_amounts", label: "Classification", render: (row) => esc(JSON.stringify(row.category_amounts || {})) },
+				])}`)}
+			${card("Notes to financial statements", tableMarkup(payload?.notes_to_financial_statements || [], [
+				{ key: "note_number", label: "Note" },
+				{ key: "title", label: "Title" },
+				{ key: "content", label: "Disclosure", render: (note) => esc(typeof note.content === "string" ? note.content : JSON.stringify(note.content)) },
+			]))}
+			${card(`Quarterly income · ${esc(payload?.quarter_report_year || "")}`, tableMarkup(payload?.quarterly_reports || [], [
+				{ key: "quarter", label: "Quarter" },
+				{ key: "start_date", label: "From" },
+				{ key: "end_date", label: "To" },
+				reportMoneyColumn("gross_revenue", "Revenue"),
+				reportMoneyColumn("total_expense", "Expenses"),
+				reportMoneyColumn("net_income", "Net income"),
+			]))}`;
+	}
+	if (slug === "system-generated") {
+		return `${card("Available reports", tableMarkup(rows, [
+			{ key: "report_name", label: "Report" },
+			{ key: "purpose", label: "Purpose" },
+			{ key: "source_record_count", label: "Source records" },
+			{ key: "report_url", label: "API endpoint" },
+			{ key: "route", label: "Open", render: (row) => `<a href="${esc(row.route)}">View report</a>` },
+		]))}`;
+	}
+	return `${card(payload?.report || reports[slug]?.title || "Report", genericObjectTable(rows))}
+		${reportExtraTables(payload, rows)}
+		${payload?.definitions ? card("Report definitions", `<pre>${esc(JSON.stringify(payload.definitions, null, 2))}</pre>`) : ""}
+		${payload?.details ? card("Details", `<pre>${esc(JSON.stringify(payload.details, null, 2))}</pre>`) : ""}`;
+}
+
+function metric(label, value) {
+	return `<article class="metric-card">
+		<div class="metric-label">${esc(label)}</div>
+		<div class="metric-value">${esc(formatValue(value))}</div>
+	</article>`;
 }
 
 function reportExtraTables(payload, primaryRows) {
@@ -900,31 +1504,45 @@ async function renderReport(slug) {
 	}
 	const route = currentRoute();
 	const query = routeQueries[route] || "";
+	const filterValues = Object.fromEntries(new URLSearchParams(query));
+	let accountOptions = [];
+	let periodOptions = [];
+	let taxCodeOptions = [];
+	let itemOptions = [];
+	if (config.filters.includes("account_id")) {
+		accountOptions = await fetchAll("accounts/");
+		if (slug === "inventory-book") accountOptions = accountOptions.filter((account) => account.account_type === "ASSET");
+	}
+	if (config.filters.includes("period_id")) periodOptions = await fetchAll("periods/");
+	if (config.filters.includes("tax_code")) taxCodeOptions = await fetchAll("tax-codes/");
+	if (config.filters.includes("item_id")) itemOptions = await fetchAll("inventory-items/");
 	const path = pageUrls[route] || `${config.endpoint}${query}`;
 	const payload = await request(path);
 	reportPayload = payload;
 	reportRows = rowsForReport(payload, slug);
-	const resultCount = payload?.count ?? reportRows.length;
 	const isBir = slug.startsWith("bir-");
 	const actions = `<button class="button button--quiet" type="button" data-action="export-csv" ${reportRows.length ? "" : "disabled"}>Export all CSV</button>
 		${isBir ? `<button class="button button--quiet" type="button" data-action="export-json">Export JSON</button>` : ""}
 		${slug === "bir-backend" ? `<button class="button button--quiet" type="button" data-action="export-dat">Export DAT</button>` : ""}
 		<button class="button button--quiet" type="button" data-action="print">Print / PDF</button>`;
-	const summary = reportMetrics(payload);
-	const primaryTitle = payload?.report || config.title;
-	pageSlot(`${heading("Books & reports", config.title, "Filter the report, export the visible data, or print a review copy.", actions)}
-		${filterMarkup(config.filters, Object.fromEntries(new URLSearchParams(query)))}
+	const summary = reportMetrics(payload, slug);
+	pageSlot(`${heading("Books & reports", config.title, "Review the purpose-specific totals and detail, filter by date or account, then export or print.", actions)}
+		${filterMarkup(config.filters, filterValues, accountOptions, periodOptions, taxCodeOptions, itemOptions)}
 		${summary ? `<div class="metric-grid">${summary}</div>` : ""}
-		${card(primaryTitle, `${genericObjectTable(reportRows)}${payload?.count !== undefined ? `<p class="field-hint">Showing ${Math.min(resultCount, reportRows.length)} of ${esc(resultCount)} records.</p>${pager(payload, route)}` : ""}`)}
-		${reportExtraTables(payload, reportRows)}
-		${payload?.definitions ? card("Report definitions", `<pre>${esc(JSON.stringify(payload.definitions, null, 2))}</pre>`) : ""}
-		${payload?.details ? card("Details", `<pre>${esc(JSON.stringify(payload.details, null, 2))}</pre>`) : ""}`);
+		${reportHeaderCard(payload)}
+		${reportNote(payload)}
+		${reportBody(slug, payload, reportRows)}`);
 }
 
 async function renderReceipts() {
 	const route = currentRoute();
-	const payload = await loadList("reports/receipt-invoices/");
+	const [payload, eventsPayload, profile] = await Promise.all([
+		loadList("reports/receipt-invoices/"),
+		loadList("withholding-tax-events/"),
+		request("profile/"),
+	]);
 	const entries = recordsFrom(payload);
+	const cwtEvents = recordsFrom(eventsPayload);
 	pageSlot(`${heading("Source documents", "Receipts & invoices", "View generated documents, attach receipt images, or download a structured copy.",
 		'<a class="button" href="#/entries">Record an entry</a>')}
 		${card("Receipt and invoice register", `${tableMarkup(entries, [
@@ -932,39 +1550,72 @@ async function renderReceipts() {
 			{ key: "transaction_date", label: "Date" },
 			{ key: "description", label: "Description" },
 			{ key: "reference_no", label: "Reference" },
+			{ key: "cwt_disclosure", label: "CWT status", render: (entry) => esc(entry.cwt_disclosure?.recognition_status || "Not applicable") },
 			{ key: "receipt_invoice_image", label: "Image", render: (entry) => entry.receipt_invoice_image ? `<span class="pill">Attached</span>` : `<span class="muted">None</span>` },
 		], (entry) => `<div class="table-actions">
 			<button class="button button--quiet" type="button" data-action="receipt-detail" data-id="${esc(entry.id)}">Preview</button>
 			<button class="button button--quiet" type="button" data-action="receipt-pdf" data-id="${esc(entry.id)}">PDF</button>
 			<button class="button button--quiet" type="button" data-action="receipt-xml" data-id="${esc(entry.id)}">XML</button>
+			${entry.book_type === "SJ" && entry.settlement_type === "CREDIT" && entry.cwt_disclosure?.buyer_is_withholding_agent && Number(entry.cwt_disclosure?.amount) > 0 ? `<button class="button button--quiet" type="button" data-action="record-cwt" data-id="${esc(entry.id)}">Record Form 2307</button><button class="button button--quiet" type="button" data-action="cwt-credit-memo" data-id="${esc(entry.id)}">Corrective credit memo</button>` : ""}
 			${entry.receipt_invoice_image ? `<button class="button button--quiet" type="button" data-action="receipt-image" data-id="${esc(entry.id)}">Image</button>` : ""}
 			<label class="button button--quiet" for="receipt-${esc(entry.id)}">Attach</label>
 			<input id="receipt-${esc(entry.id)}" class="sr-only" type="file" accept="image/*" data-receipt-file="${esc(entry.id)}">
 			<button class="button button--small" type="button" data-action="upload-receipt" data-id="${esc(entry.id)}">Upload</button>
 		</div>`)}${pager(payload, route)}`)}
+		${card("Withholding tax activity", tableMarkup(cwtEvents, [
+			{ key: "tax_point_date", label: "Date" },
+			{ key: "invoice_entry_no", label: "Invoice" },
+			{ key: "event_type", label: "Event" },
+			{ key: "atc_code", label: "ATC" },
+			{ key: "certificate_number", label: "Form 2307" },
+			{ key: "credit_memo_number", label: "Credit memo" },
+			{ key: "amount", label: "CWT amount", render: (event) => esc(dashboardCurrency(event.amount)) },
+			{ key: "approved_by_username", label: "Approved by", render: (event) => esc(event.approved_by_username || "Pending") },
+		], (event) => `<div class="table-actions">
+			${event.event_type === "CREDIT_MEMO" && event.registered_with_bir ? `<button class="button button--quiet" type="button" data-action="cwt-memo-download" data-id="${esc(event.id)}">Download memo</button>` : ""}
+			${profile.is_staff && !event.approved_by_username ? `<button class="button button--quiet" type="button" data-action="cwt-approve" data-id="${esc(event.id)}">Approve</button>` : ""}
+		</div>`))}
 		<div class="notice">Receipt PDFs and XML files are generated from posted journal data. Review business and buyer details before issuing documents.</div>`);
 }
 
 async function renderProfile() {
-	const profile = await request("profile/");
+	const [profile, accounts] = await Promise.all([request("profile/"), fetchAll("accounts/")]);
 	const fields = [
 		["business_name", "Business name", "text"],
 		["trade_name", "Trade name", "text"],
 		["registered_name", "Registered name (BIR COR)", "text"],
 		["vat_status", "VAT registration", "select"],
+		["tin", "Taxpayer identification number", "text"],
 		["tin_branch", "TIN and branch code", "text"],
 		["registered_address", "Registered business address", "textarea"],
+		["accreditation_number", "CAS accreditation number (ACCN)", "text"],
+		["permit_to_use_number", "Permit to Use number (PTU)", "text"],
+		["fiscal_year_start_month", "Fiscal-year start month (1–12)", "month"],
+		["is_withholding_agent", "This business is a withholding agent", "boolean"],
+		["cwt_receivable_account_id", "CWT receivable asset account", "receivable-account"],
+		["cwt_payable_account_id", "CWT payable liability account", "payable-account"],
+		["cash_flow_method", "Cash-flow presentation", "readonly"],
+		["inventory_valuation_method", "Inventory valuation", "readonly"],
 	];
 	const controls = fields.map(([key, label, type]) => `<div class="field"><label for="profile-${key}">${label}</label>${
 		type === "select"
 			? `<select id="profile-${key}" name="${key}"><option value="NON-VAT REG TIN" ${profile.vat_status === "NON-VAT REG TIN" ? "selected" : ""}>Non-VAT registered</option><option value="VAT REG TIN" ${profile.vat_status === "VAT REG TIN" ? "selected" : ""}>VAT registered</option></select>`
 			: type === "textarea"
 				? `<textarea id="profile-${key}" name="${key}" rows="4">${esc(profile[key])}</textarea>`
+				: type === "month"
+					? `<input id="profile-${key}" name="${key}" type="number" min="1" max="12" value="${esc(profile[key] || 1)}" required>`
+					: type === "boolean"
+						? `<input id="profile-${key}" name="${key}" type="checkbox" value="true" ${profile[key] ? "checked" : ""}>`
+						: type === "receivable-account" || type === "payable-account"
+							? `<select id="profile-${key}" name="${key}"><option value="">Not configured</option>${accounts.filter((account) => account.is_active && account.account_type === (type === "receivable-account" ? "ASSET" : "LIABILITY")).map((account) => `<option value="${esc(account.id)}" ${String(profile[key] || "") === String(account.id) ? "selected" : ""}>${esc(account.code)} · ${esc(account.name)}</option>`).join("")}</select>`
+					: type === "readonly"
+						? `<input id="profile-${key}" value="${esc(profile[key] || "—")}" readonly>`
 				: `<input id="profile-${key}" name="${key}" value="${esc(profile[key] || "")}">`
 		}</div>`).join("");
 	pageSlot(`${heading("Settings", "Business profile", "These details are used when preparing receipts, invoices, and tax reports.")}
 		<div class="dashboard-grid">
-			${card("Registered business details", `<form id="profile-form"><div class="form-grid">${controls}</div><div class="form-actions"><button class="button" type="submit">Save profile</button></div></form>`)}
+			${card("Business and statutory header", `<form id="profile-form"><div class="form-grid">${controls}</div><p class="field-hint">January is the calendar-year default; choose another start month only for an approved fiscal year. Fiscal-year settings are locked after journal entries exist. Periods are monthly and remain manually lockable. Select separate CWT receivable (asset) and payable (liability) accounts before CWT posting; the system does not assume account codes.</p><div class="form-actions"><button class="button" type="submit">Save profile</button></div></form>`)}
+			${card("Reporting defaults", `<dl><dt class="muted">Year type</dt><dd>${Number(profile.fiscal_year_start_month) === 1 ? "Calendar" : "Fiscal"}</dd><dt class="muted">Periodicity</dt><dd>Monthly · 12 periods</dd><dt class="muted">Posting control</dt><dd>Manual period locks</dd></dl><p class="field-hint">Generated report headers are marked incomplete until required registered-name, address, TIN, ACCN, and PTU fields are supplied. Report output is not a BIR approval or filing certification.</p>`)}
 			${card("Account", `<dl><dt class="muted">Username</dt><dd>${esc(profile.username)}</dd><dt class="muted">Profile created</dt><dd>${esc(profile.created_at || "—")}</dd></dl>
 				<p class="field-hint">Authentication uses a token kept in this browser tab. Signing out asks the backend to revoke it.</p>`)}
 		</div>`);
@@ -1036,6 +1687,70 @@ function downloadCsv(rows, title) {
 	URL.revokeObjectURL(url);
 }
 
+function reportCsvRows(rows, slug, payload) {
+	if (["journal", "sales-journal", "purchases-journal"].includes(slug)) {
+		return rows.flatMap((entry) => {
+			const lines = entry.lines || [];
+			if (!lines.length) {
+				return [{
+					entry_no: entry.entry_no,
+					transaction_date: entry.transaction_date,
+					reference_no: entry.reference_no,
+					book: entry.book_type_display || entry.book_type,
+					description: entry.description,
+					status: entry.is_voided ? "Voided" : "Posted",
+					total_debit: entry.total_debit,
+					total_credit: entry.total_credit,
+				}];
+			}
+			return lines.map((line) => ({
+				entry_no: entry.entry_no,
+				transaction_date: entry.transaction_date,
+				reference_no: entry.reference_no,
+				book: entry.book_type_display || entry.book_type,
+				description: entry.description,
+				status: entry.is_voided ? "Voided" : "Posted",
+				account_code: line.account?.code,
+				account_name: line.account?.name,
+				particulars: line.particulars,
+				debit_amount: line.debit_amount,
+				credit_amount: line.credit_amount,
+			}));
+		});
+	}
+	if (slug === "financial-statements") {
+		const sections = [
+			["Revenue", payload?.income_by_account],
+			["Expense", payload?.expense_by_account],
+			["Asset", payload?.assets_by_account],
+			["Liability", payload?.liabilities_by_account],
+			["Equity", payload?.equity_by_account],
+		];
+		const details = sections.flatMap(([statement, accounts]) => (accounts || []).map((account) => ({
+			statement,
+			account_code: account.account_code,
+			account_name: account.account_name,
+			amount: account.amount,
+		})));
+		return [
+			...details,
+			{ statement: "Income statement total", account_name: "Net income", amount: payload?.net_income },
+			{ statement: "Balance sheet total", account_name: "Total assets", amount: payload?.total_assets },
+			{ statement: "Balance sheet total", account_name: "Total liabilities", amount: payload?.total_liabilities },
+			{ statement: "Balance sheet total", account_name: "Total equity", amount: payload?.total_equity },
+			...(payload?.quarterly_reports || []).map((quarter) => ({
+				statement: quarter.quarter,
+				start_date: quarter.start_date,
+				end_date: quarter.end_date,
+				gross_revenue: quarter.gross_revenue,
+				total_expense: quarter.total_expense,
+				net_income: quarter.net_income,
+			})),
+		];
+	}
+	return rows;
+}
+
 async function downloadCompleteReportCsv() {
 	const route = currentRoute();
 	const slug = route.slice("/reports/".length);
@@ -1046,7 +1761,7 @@ async function downloadCompleteReportCsv() {
 		rows.push(...rowsForReport(page, slug));
 		next = page.next;
 	}
-	downloadCsv(rows, reports[slug]?.title || "cas-report");
+	downloadCsv(reportCsvRows(rows, slug, reportPayload), reports[slug]?.title || "cas-report");
 }
 
 function downloadJson(value, title) {
@@ -1097,11 +1812,6 @@ function openDialog(content) {
 async function clickAction(button) {
 	const action = button.dataset.action;
 	const id = button.dataset.id;
-	if (action === "play-demo") {
-		const dialog = document.querySelector("#demo-dialog");
-		dialog.showModal();
-		return;
-	}
 	if (action === "refresh") return render();
 	if (action === "logout") {
 		try {
@@ -1120,6 +1830,14 @@ async function clickAction(button) {
 	if (action === "page") {
 		pageUrls[currentRoute()] = button.dataset.pageUrl;
 		return render();
+	}
+	if (action === "narrative-example") {
+		const input = document.querySelector('#narrative-form [name="transaction_text"]');
+		if (input && button.dataset.example) {
+			input.value = button.dataset.example;
+			input.focus();
+		}
+		return;
 	}
 	if (action === "add-line") {
 		document.querySelector("#line-editor")?.insertAdjacentHTML("beforeend", lineRowMarkup());
@@ -1187,6 +1905,63 @@ async function clickAction(button) {
 		const detail = await request(`reports/receipt-invoices/${id}/`);
 		return openDialog(`<h2>${esc(detail.document_title || "Receipt details")}</h2><pre>${esc(JSON.stringify(detail, null, 2))}</pre>`);
 	}
+	if (action === "record-cwt" || action === "cwt-credit-memo") {
+		const [invoice, taxCodes, periods, accounts, profile] = await Promise.all([
+			request(`reports/receipt-invoices/${id}/`),
+			fetchAll("withholding-tax-codes/"),
+			fetchAll("periods/"),
+			fetchAll("accounts/"),
+			request("profile/"),
+		]);
+		const taxCode = taxCodes.find((code) => code.atc_code === invoice.cwt_atc_code);
+		if (!taxCode) throw new Error("The invoice ATC is not available in CWT code configuration.");
+		const openPeriods = periods.filter((period) => !period.is_locked);
+		const periodOptions = openPeriods.map((period) => `<option value="${esc(period.id)}">${esc(period.label || `${period.year}-${period.month}`)}</option>`).join("");
+		if (action === "record-cwt") {
+			const cashAccounts = accounts.filter((account) => account.is_active && account.account_type === "ASSET" && String(account.id) !== String(profile.cwt_receivable_account_id));
+			const cashOptions = cashAccounts.map((account) => `<option value="${esc(account.id)}">${esc(account.code)} · ${esc(account.name)}</option>`).join("");
+			openDialog(`<h2>Record customer CWT — Form 2307</h2>
+				<p class="field-hint">Recognize sales CWT only after payment and receipt of Form 2307. This creates a journal entry: cash received and CWT receivable are debited; accounts receivable is credited.</p>
+				<form id="cwt-receipt-form" data-invoice-id="${esc(id)}" data-tax-code-id="${esc(taxCode.id)}">
+					<div class="form-grid">
+						<div class="field"><label>ATC</label><input value="${esc(taxCode.atc_code)} · ${esc(taxCode.rate)}%" readonly></div>
+						<div class="field"><label>Form 2307 eligible base (PHP)</label><input name="tax_base" type="number" min="0.01" step="0.01" max="${esc(invoice.cwt_tax_base)}" required></div>
+						<div class="field"><label>Cash received (PHP; enter 0 if fully withheld)</label><input name="cash_received" type="number" min="0" step="0.01" value="0.00" required></div>
+						<div class="field"><label>Cash / bank account</label><select name="cash_account_id"><option value="">No cash received</option>${cashOptions}</select></div>
+						<div class="field"><label>Payment date</label><input name="payment_date" type="date" value="${todayLocal()}" required></div>
+						<div class="field"><label>Accounting period</label><select name="period_id" required><option value="">Select open period…</option>${periodOptions}</select></div>
+						<div class="field"><label>Form 2307 certificate number</label><input name="certificate_number" maxlength="100" required></div>
+						<div class="field"><label>Form 2307 certificate date</label><input name="certificate_date" type="date" required></div>
+					</div>
+					<div class="form-actions"><button class="button" type="submit">Post CWT receipt</button></div>
+				</form>`);
+			return;
+		}
+		openDialog(`<h2>Corrective CWT credit memo</h2>
+			<p class="field-hint">The original invoice remains unchanged. Enter the BIR-registered credit memo reference; this application cannot independently verify BIR registration.</p>
+			<form id="cwt-credit-memo-form" data-invoice-id="${esc(id)}" data-tax-code-id="${esc(taxCode.id)}">
+				<div class="form-grid">
+					<div class="field"><label>ATC</label><input value="${esc(taxCode.atc_code)} · ${esc(taxCode.rate)}%" readonly></div>
+					<div class="field"><label>Corrected tax base (PHP)</label><input name="tax_base" type="number" min="0.01" step="0.01" max="${esc(invoice.cwt_tax_base)}" required></div>
+					<div class="field"><label>Memo date</label><input name="memo_date" type="date" value="${todayLocal()}" required></div>
+					<div class="field"><label>Credit memo number</label><input name="credit_memo_number" maxlength="100" required></div>
+					<div class="field"><label>BIR registration reference</label><input name="registration_reference" maxlength="255" required></div>
+				</div>
+				<label class="field-hint"><input type="checkbox" name="registration_confirmed" required> I confirm this is a BIR-registered credit memo.</label>
+				<div class="form-actions"><button class="button" type="submit">Record and download credit memo</button></div>
+			</form>`);
+		return;
+	}
+	if (action === "cwt-memo-download") {
+		await download(`reports/cwt-credit-memos/${id}/download/`, `cwt-credit-memo-${id}.pdf`);
+		return;
+	}
+	if (action === "cwt-approve") {
+		await request(`withholding-tax-events/${id}/approve/`, { method: "POST" });
+		notify("CWT event approved and recorded in the audit trail.");
+		pageUrls[currentRoute()] = null;
+		return render();
+	}
 	if (action === "receipt-image") {
 		const url = await openProtectedFile(`journal-entries/${id}/receipt-image/`);
 		const dialog = document.querySelector("#file-dialog");
@@ -1211,6 +1986,35 @@ async function clickAction(button) {
 
 async function submitForm(form) {
 	const data = new FormData(form);
+	if (form.id === "contact-form") {
+		const submitButton = form.querySelector('button[type="submit"]');
+		const success = document.querySelector("#contact-success");
+		const error = document.querySelector("#contact-error");
+		submitButton.disabled = true;
+		submitButton.textContent = "Sending…";
+		error.hidden = true;
+		success.hidden = true;
+		try {
+			const values = Object.fromEntries(["name", "email", "phone", "subject", "message"].map((key) => [key, data.get(key)]));
+			await request("contact/send/", {
+				method: "POST",
+				data: values,
+			});
+		} catch (submissionError) {
+			error.textContent = submissionError.message || "Your inquiry could not be sent. Please try again.";
+			error.hidden = false;
+			submitButton.disabled = false;
+			submitButton.innerHTML = 'Send inquiry <span aria-hidden="true">→</span>';
+			return;
+		}
+		form.reset();
+		root.querySelector("#contact-message-count").textContent = "0";
+		success.textContent = "Thank you. Your inquiry has been sent.";
+		success.hidden = false;
+		submitButton.disabled = false;
+		submitButton.innerHTML = 'Send another inquiry <span aria-hidden="true">→</span>';
+		return;
+	}
 	if (form.id === "login-form") {
 		const result = await request("auth/token/", { method: "POST", data: Object.fromEntries(data) });
 		saveToken(result.token);
@@ -1227,8 +2031,65 @@ async function submitForm(form) {
 	}
 	if (form.id === "profile-form") {
 		const values = Object.fromEntries(data);
+		values.is_withholding_agent = form.elements.is_withholding_agent.checked;
+		values.cwt_receivable_account_id = values.cwt_receivable_account_id ? Number(values.cwt_receivable_account_id) : null;
+		values.cwt_payable_account_id = values.cwt_payable_account_id ? Number(values.cwt_payable_account_id) : null;
 		await request("profile/", { method: "PATCH", data: values });
 		return notify("Business profile saved.");
+	}
+	if (form.id === "cwt-receipt-form") {
+		const invoiceId = form.dataset.invoiceId;
+		const cashReceived = Number(data.get("cash_received") || 0);
+		const values = {
+			withholding_tax_code_id: Number(form.dataset.taxCodeId),
+			tax_base: Number(data.get("tax_base")).toFixed(2),
+			cash_received: cashReceived.toFixed(2),
+			cash_account_id: data.get("cash_account_id") ? Number(data.get("cash_account_id")) : null,
+			period_id: Number(data.get("period_id")),
+			payment_date: data.get("payment_date"),
+			certificate_number: data.get("certificate_number"),
+			certificate_date: data.get("certificate_date"),
+		};
+		if (!cashReceived) values.cash_account_id = null;
+		await request(`receipt-invoices/${invoiceId}/cwt-receipts/`, { method: "POST", data: values });
+		document.querySelector("#detail-dialog")?.close();
+		notify("Form 2307 recorded and the CWT receipt journal entry posted.");
+		pageUrls[currentRoute()] = null;
+		return render();
+	}
+	if (form.id === "cwt-credit-memo-form") {
+		if (!form.elements.registration_confirmed.checked) {
+			throw new Error("Confirm the BIR registration reference before recording the credit memo.");
+		}
+		const invoiceId = form.dataset.invoiceId;
+		const event = await request(`receipt-invoices/${invoiceId}/cwt-credit-memos/`, {
+			method: "POST",
+			data: {
+				withholding_tax_code_id: Number(form.dataset.taxCodeId),
+				tax_base: Number(data.get("tax_base")).toFixed(2),
+				memo_date: data.get("memo_date"),
+				credit_memo_number: data.get("credit_memo_number"),
+				registration_reference: data.get("registration_reference"),
+			},
+		});
+		document.querySelector("#detail-dialog")?.close();
+		notify("Corrective CWT credit memo recorded. The original invoice was not changed.");
+		try {
+			await download(`reports/cwt-credit-memos/${event.id}/download/`, `cwt-credit-memo-${event.credit_memo_number}.pdf`);
+		} catch (error) {
+			notify(`Credit memo was recorded, but its PDF download failed: ${error.message}`, true);
+		}
+		pageUrls[currentRoute()] = null;
+		return render();
+	}
+	if (form.id === "generate-fiscal-year-form") {
+		const result = await request("periods/generate-year/", {
+			method: "POST",
+			data: { year: Number(data.get("year")) },
+		});
+		notify(`Generated ${result.periods.length} monthly periods for fiscal year ${result.fiscal_year}. Existing periods and locks were preserved.`);
+		pageUrls[currentRoute()] = null;
+		return render();
 	}
 	if (form.id === "resource-form") {
 		const key = form.dataset.resource;
@@ -1240,6 +2101,7 @@ async function submitForm(form) {
 			if (value === null) continue;
 			if (field.type === "boolean") values[field.key] = value === "true";
 			else if (field.type === "number") values[field.key] = value === "" ? null : Number(value);
+			else if (field.type === "relation") values[field.key] = value === "" ? null : Number(value);
 			else values[field.key] = value;
 		}
 		await request(`${config.endpoint}${recordId ? `${recordId}/` : ""}`, {
@@ -1251,15 +2113,28 @@ async function submitForm(form) {
 		return render();
 	}
 	if (form.id === "journal-form") {
-		const lines = [...form.querySelectorAll(".line-row")].map((line) => ({
-			account: Number(line.querySelector('[name="account"]').value),
-			particulars: line.querySelector('[name="particulars"]').value,
-			debit_amount: Number(line.querySelector('[name="debit_amount"]').value || 0).toFixed(2),
-			credit_amount: Number(line.querySelector('[name="credit_amount"]').value || 0).toFixed(2),
-			tax_code: line.querySelector('[name="tax_code"]').value ? Number(line.querySelector('[name="tax_code"]').value) : null,
-		}));
-		const values = Object.fromEntries(["book_type", "period_id", "transaction_date", "reference_no", "description"].map((key) => [key, data.get(key)]));
+		const lines = [...form.querySelectorAll(".line-row")].map((line) => {
+			const read = (key) => line.querySelector(`[name="${key}"]`).value;
+			const quantity = read("inventory_quantity");
+			const unitCost = read("inventory_unit_cost");
+			return {
+				account: Number(read("account")),
+				particulars: read("particulars"),
+				debit_amount: Number(read("debit_amount") || 0).toFixed(2),
+				credit_amount: Number(read("credit_amount") || 0).toFixed(2),
+				tax_code: read("tax_code") ? Number(read("tax_code")) : null,
+				inventory_item: read("inventory_item") ? Number(read("inventory_item")) : null,
+				inventory_movement_type: read("inventory_movement_type"),
+				inventory_quantity: quantity ? Number(quantity).toFixed(4) : null,
+				inventory_unit_cost: unitCost ? Number(unitCost).toFixed(6) : null,
+			};
+		});
+		const values = Object.fromEntries(["book_type", "period_id", "transaction_date", "reference_no", "description", "settlement_type", "customer_id", "supplier_id", "withholding_tax_code_id", "cwt_tax_base"].map((key) => [key, data.get(key)]));
 		values.period_id = Number(values.period_id);
+		values.customer_id = values.customer_id ? Number(values.customer_id) : null;
+		values.supplier_id = values.supplier_id ? Number(values.supplier_id) : null;
+		values.withholding_tax_code_id = values.withholding_tax_code_id ? Number(values.withholding_tax_code_id) : null;
+		values.cwt_tax_base = Number(values.cwt_tax_base || 0).toFixed(2);
 		values.line_items = lines;
 		const result = await request("journal-entries/", { method: "POST", data: values });
 		const image = data.get("receipt_image");
@@ -1319,6 +2194,12 @@ root.addEventListener("click", async (event) => {
 		await clickAction(button);
 	} catch (error) {
 		handleError(error);
+	}
+});
+
+root.addEventListener("change", (event) => {
+	if (event.target.matches('#journal-form [name="book_type"], #journal-form [name="settlement_type"]')) {
+		updateBookPartyFields(event.target.closest("#journal-form"));
 	}
 });
 

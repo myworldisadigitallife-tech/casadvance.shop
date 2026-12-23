@@ -1,4 +1,4 @@
-# CAS Advace Frontend
+# CAS Advance Frontend
 
 This plain HTML, CSS, and JavaScript frontend is deployed separately from the
 Django backend. It is configured to call `https://paratara.com/api/`; the Django
@@ -7,14 +7,17 @@ default database.
 
 ## Deploy
 
-1. Publish the complete `cas_frontend/` directory to the static host for
-   `casadvance.shop`.
-2. Keep `API_BASE_URL: "https://paratara.com"` in `config.js`. The frontend
-   appends `/api/` to this origin.
-3. The host Django settings allow `https://casadvance.shop` and
-   `https://www.casadvance.shop` for CORS and CSRF.
-4. Serve the UI and API over HTTPS. The UI sends token authentication headers
-   and does not depend on cross-origin cookies.
+The GitHub Actions workflow deploys the site to GitHub Pages on every push to
+`main`. To enable the first deployment, set the repository's Pages source to
+**GitHub Actions** under **Settings → Pages → Build and deployment**. You can
+also run the workflow manually from the Actions tab.
+
+The `CNAME` file configures the custom domain `casadvance.shop`; configure that
+domain's DNS to point to GitHub Pages. Keep `API_BASE_URL: "https://paratara.com"`
+in `config.js`. The frontend appends `/api/` to this origin. The host Django
+settings allow `https://casadvance.shop` and `https://www.casadvance.shop` for
+CORS and CSRF. Serve the UI and API over HTTPS; the UI sends token
+authentication headers and does not depend on cross-origin cookies.
 
 For backend setup, migration and backup notes, see
 [`../cas_application/INSTALLATION.md`](../cas_application/INSTALLATION.md).
@@ -24,10 +27,11 @@ The complete endpoint reference is in
 ## Local development
 
 Run the host Django project at `http://127.0.0.1:8000` and set
-`API_BASE_URL` in `config.js` to that origin. Serve this directory separately:
+`API_BASE_URL` in `config.js` to that origin. From the repository root, serve
+the frontend separately:
 
 ```shell
-python3 -m http.server 8767 --directory cas_frontend
+python3 -m http.server 8767
 ```
 
 Open `http://127.0.0.1:8767`; do not open `index.html` through `file://`.

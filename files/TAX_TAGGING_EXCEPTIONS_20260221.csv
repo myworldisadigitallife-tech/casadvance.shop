@@ -1,0 +1,6 @@
+journal_line_id,entry_no,transaction_date,account_code,account_name,debit,credit,description,particulars,issue
+51,CR-20260221-0001,2026-02-21,1000,Cash,20000.00,0.00,Received client payment for services rendered,,No matching tax rule
+57,CR-20260221-0002,2026-02-21,1000,Cash,400.00,0.00,Received client payment for service,Client payment,No matching tax rule
+59,CD-20260221-0004,2026-02-21,5500,Transportation Expense,300.00,0.00,Payment for transportation services,Payment for transportation on the ship,No matching tax rule
+60,CD-20260221-0004,2026-02-21,1000,Cash,0.00,300.00,Payment for transportation services,Payment made for transportation,No matching tax rule
+63,CR-20260221-0004,2026-02-21,1000,Cash,100.00,0.00,Received client payment for service,Client payment,No matching tax rule

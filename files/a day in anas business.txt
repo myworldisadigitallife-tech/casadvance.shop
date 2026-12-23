@@ -1,0 +1,26 @@
+45-second demo: “A day in Ana’s business”
+0–6 sec — The story begins
+Visual: Ana finishes a busy day at her small business. A supplier receipt is on her desk.
+Voiceover: “Meet Ana. After a busy day, she needs to record a purchase and keep the paperwork in order.”
+
+6–15 sec — Record a transaction
+Visual: Ana opens CAS and enters: “Bought office supplies for 3,000 pesos in cash.”
+Voiceover: “She describes what happened in everyday language. CAS prepares a journal entry and checks that the amounts balance.”
+
+15–22 sec — Keep the receipt
+Visual: Ana attaches a photo of the receipt to the entry.
+Voiceover: “She attaches the receipt, so the supporting document stays connected to the transaction.”
+
+22–31 sec — See the bigger picture
+Visual: Show the dashboard, then open the ledger and trial balance.
+Voiceover: “Her dashboard gives her a quick view of activity. Reports help her review where money came from and where it went.”
+
+31–39 sec — Prepare for review
+Visual: Show financial statements and BIR-oriented reports.
+Voiceover: “When it’s time to prepare records, she can view financial statements and BIR-oriented reports in a few clicks.”
+
+39–45 sec — Close
+Visual: Ana reviews the screen with her accountant. CAS logo appears.
+Voiceover: “CAS helps make bookkeeping easier to follow and review—while her accountant checks the reports before filing.”
+
+Small on-screen note: “Reports support recordkeeping; confirm filing requirements with your accountant.”
