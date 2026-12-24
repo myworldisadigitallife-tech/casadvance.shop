@@ -8,6 +8,7 @@ let reportRows = [];
 let reportPayload = null;
 let masterData = { accounts: [], periods: [], taxCodes: [], withholdingTaxCodes: [], partners: [], inventoryItems: [] };
 let usernameTimer;
+let signupHumanAnswer = null;
 
 const navGroups = [
 	{
@@ -32,11 +33,14 @@ const navGroups = [
 		label: "Reports",
 		links: [
 			{ route: "/reports/journal", title: "Journal report", glyph: "07" },
+			{ route: "/reports/cash-receipts", title: "Cash Receipts Book", glyph: "33" },
 			{ route: "/reports/sales-journal", title: "Sales journal", glyph: "08" },
 			{ route: "/reports/purchases-journal", title: "Purchases journal", glyph: "09" },
 			{ route: "/reports/inventory-book", title: "Inventory book", glyph: "10" },
 			{ route: "/reports/audit-trail", title: "Audit trail", glyph: "11" },
 			{ route: "/reports/tax-summary", title: "Tax summary", glyph: "12" },
+			{ route: "/reports/withholding-2307", title: "BIR Form 2307", glyph: "31" },
+			{ route: "/reports/withholding-2306", title: "BIR Form 2306", glyph: "32" },
 			{ route: "/reports/ledger", title: "General ledger", glyph: "13" },
 			{ route: "/reports/trial-balance", title: "Trial balance", glyph: "14" },
 			{ route: "/reports/financial-statements", title: "Financial statements", glyph: "15" },
@@ -101,8 +105,11 @@ const resources = {
 			{ key: "rate", label: "Rate (%)", type: "number", step: "0.01", required: true },
 			{ key: "is_withholding", label: "Withholding tax", type: "boolean", default: false },
 			{ key: "classification", label: "Tax treatment", type: "select", choices: ["VATABLE", "ZERO_RATED", "EXEMPT", "WITHHOLDING", "OTHER"], default: "OTHER" },
+			{ key: "posting_account", label: "Posting GL account", type: "relation" },
+			{ key: "atc_code", label: "ATC code" },
+			{ key: "withholding_category", label: "Withholding category", type: "select", choices: ["", "EWHT", "FWHT", "WVAT"], default: "" },
 		],
-		columns: ["code", "description", "rate", "is_withholding", "classification"],
+		columns: ["code", "description", "rate", "is_withholding", "classification", "posting_account", "atc_code", "withholding_category"],
 	},
 	"withholding-tax-codes": {
 		title: "CWT ATC codes",
@@ -114,8 +121,9 @@ const resources = {
 			{ key: "description", label: "Description", required: true },
 			{ key: "rate", label: "Rate (%)", type: "number", step: "0.01", required: true },
 			{ key: "is_active", label: "Active", type: "boolean", default: true },
+			{ key: "withholding_category", label: "Withholding category", type: "select", choices: ["EWHT", "FWHT", "WVAT"], default: "EWHT" },
 		],
-		columns: ["atc_code", "income_payment_classification", "description", "rate", "is_active"],
+		columns: ["atc_code", "income_payment_classification", "description", "rate", "withholding_category", "is_active"],
 	},
 	"business-partners": {
 		title: "Customers & suppliers",
@@ -126,13 +134,14 @@ const resources = {
 			{ key: "name", label: "Registered name", required: true },
 			{ key: "partner_type", label: "Role", type: "select", choices: ["CUSTOMER", "SUPPLIER", "BOTH"], required: true },
 			{ key: "tin", label: "TIN" },
+			{ key: "tin_branch", label: "TIN branch code", default: "00000" },
 			{ key: "address", label: "Address", type: "textarea" },
 			{ key: "email", label: "Email", type: "email" },
 			{ key: "phone", label: "Phone" },
 			{ key: "is_withholding_agent", label: "Buyer is a withholding agent", type: "boolean", default: false },
 			{ key: "is_active", label: "Active", type: "boolean", default: true },
 		],
-		columns: ["code", "name", "partner_type", "tin", "email", "is_withholding_agent", "is_active"],
+		columns: ["code", "name", "partner_type", "tin", "tin_branch", "email", "is_withholding_agent", "is_active"],
 	},
 	"inventory-items": {
 		title: "Inventory items",
@@ -236,11 +245,14 @@ const resources = {
 
 const reports = {
 	journal: { title: "Journal report", endpoint: "reports/journal/", filters: ["start_date", "end_date", "book_type", "search"] },
+	"cash-receipts": { title: "Cash Receipts Book", endpoint: "reports/cash-receipts-book/", filters: ["start_date", "end_date", "search"] },
 	"sales-journal": { title: "Sales journal", endpoint: "reports/sales-journal/", filters: ["start_date", "end_date", "search"] },
 	"purchases-journal": { title: "Purchases journal", endpoint: "reports/purchases-journal/", filters: ["start_date", "end_date", "search"] },
 	"inventory-book": { title: "Inventory book", endpoint: "reports/inventory-book/", filters: ["start_date", "end_date", "account_id", "item_id", "search"] },
 	"audit-trail": { title: "Audit trail", endpoint: "reports/audit-trail/", filters: ["start_date", "end_date", "search"] },
 	"tax-summary": { title: "Tax summary", endpoint: "reports/tax-summary/", filters: ["start_date", "end_date", "tax_code", "search"] },
+	"withholding-2307": { title: "BIR Form 2307", endpoint: "reports/withholding-certificates/2307/", filters: ["start_date", "end_date"] },
+	"withholding-2306": { title: "BIR Form 2306", endpoint: "reports/withholding-certificates/2306/", filters: ["start_date", "end_date"] },
 	ledger: { title: "General ledger", endpoint: "reports/ledger/", filters: ["account_id", "start_date", "end_date", "account_type", "search"] },
 	"trial-balance": { title: "Trial balance", endpoint: "reports/trial-balance/", filters: ["as_of", "account_type", "search"] },
 	"financial-statements": { title: "Financial statements", endpoint: "reports/financial-statements/", filters: ["start_date", "end_date", "period_id", "report_year"] },
@@ -439,205 +451,306 @@ async function render() {
 
 function renderLanding() {
 	const hasSession = Boolean(getToken());
+	const casReports = [
+		["Journal report", "Chronological record of adjustments, corrections, and non-routine entries."],
+		["Sales journal", "Credit sales, output VAT, and customer receivables."],
+		["Purchases journal", "Credit purchases, input VAT, and supplier payables."],
+		["Inventory book", "Stock on hand in units and peso value."],
+		["Audit trail", "Tamper-evident log of entries, edits, and deletions."],
+		["Tax summary", "VAT and withholding summaries for filing preparation and review."],
+		["General ledger", "Transactions summarized by account."],
+		["Trial balance", "Debit and credit balances at a point in time."],
+		["Financial statements", "PFRS-aligned financial position, comprehensive income, changes in equity, cash flows, and notes."],
+		["Generated reports", "BIR-ready report outputs with headers, line summaries, and detailed line items."],
+	];
+	const birFeatures = [
+		{
+			group: "Books of accounts",
+			title: "GJ, GL, CR, CD, SJ, and PJ",
+			description: "General Journal (GJ), General Ledger (GL), Cash Receipts (CR), Cash Disbursements (CD), Sales Journal (SJ), and Purchases Journal (PJ).",
+			tags: ["CAS"],
+		},
+		{
+			group: "Accounting periods",
+			title: "Periods with clear controls",
+			description: "Calendar or fiscal years, monthly periods, posting-period locks, and prior-period locks.",
+			tags: ["CAS"],
+		},
+		{
+			group: "VAT and CWT",
+			title: "Tax flows mapped to your setup",
+			description: "Separate output and input VAT; net-of-VAT CWT basis, a separate “Less: CWT” invoice line, and CWT Receivable/Payable control accounts.",
+			tags: ["CAS", "VAT", "CWT"],
+		},
+		{
+			group: "Forms 2306 and 2307",
+			title: "Withholding records and support",
+			description: "ATC-tagged codes, payor-issued 2307s, received-2307 register and activity trail, and 2306 final-tax certificates.",
+			tags: ["2306", "2307"],
+		},
+		{
+			group: "Tax summaries",
+			title: "SLSP and SAWT-ready records",
+			description: "Tax summaries structured to support Summary Lists of Sales and Purchases (SLSP) and SAWT preparation.",
+			tags: ["CAS"],
+		},
+		{
+			group: "EIS / e-invoicing",
+			title: "Structured invoice data",
+			description: "Electronic invoice and receipt generation with EIS-ready design; live connectivity depends on the configured integration.",
+			tags: ["EIS"],
+		},
+		{
+			group: "Audit trail and reports",
+			title: "Traceable reporting",
+			description: "Tamper-evident activity-log design and BIR-format report outputs, reviewed against each deployment’s requirements.",
+			tags: ["CAS"],
+		},
+		{
+			group: "CAS registration support",
+			title: "Registration-ready materials",
+			description: "PTU/ACKN-ready report formats and documentation support; registration and acceptance are determined by the BIR.",
+			tags: ["CAS"],
+		},
+	];
 	root.innerHTML = `<main class="landing">
-		<header class="landing-header">
+		<header class="landing-header" id="top">
 			<a href="#/" class="landing-brand" aria-label="CAS home">
 				<span class="brand-image-frame"><img class="brand-logo" src="./assets/cas-play-mark.png" alt=""></span>
-				<span><strong>CAS Advace</strong><small>Accounting, made clearer</small></span>
+				<span><strong>CAS Advance</strong><small>Accounting, made clearer</small></span>
 			</a>
 			<nav class="landing-nav" aria-label="Main navigation">
+				<a href="#why-private" data-scroll="why-private">Why private</a>
+				<a href="#capabilities" data-scroll="capabilities">What you get</a>
 				<a href="#story" data-scroll="story">How it works</a>
-				<a href="#tools" data-scroll="tools">What you can manage</a>
-				<a href="#/contact">Contact</a>
-				<a class="button button--quiet" href="${hasSession ? "#/dashboard" : "#/login"}">${hasSession ? "Open workspace" : "Sign in"}</a>
+				<a href="#contact" data-scroll="contact">Contact</a>
 			</nav>
+			<div class="landing-header-actions">
+				<a class="button button--quiet landing-header-action" href="#contact" data-scroll="contact">Discuss your build</a>
+				<a class="button landing-header-account" href="#/login">Test demo now</a>
+			</div>
 		</header>
 
 		<section class="landing-hero">
 			<div class="landing-hero-copy">
-				<p class="eyebrow"><span class="eyebrow-dot"></span> A calmer way to keep the books</p>
-				<h1>Every transaction has a story.<br><em>Keep it clear.</em></h1>
-				<p class="landing-lede">Record what happened, keep the receipt close, and see how the day adds up — all in one accounting workspace.</p>
+				<p class="eyebrow"><span class="eyebrow-dot"></span> Built in-house · made for your business</p>
+				<h1>Your books.<br>Your rules.<br><em>Your own accounting system.</em></h1>
+				<p class="landing-lede">CAS Advance is our working in-house build. Hire us to develop your own private computerized accounting system — tailored to your workflows, reports, and BIR-ready CAS/EIS requirements.</p>
 				<div class="landing-actions">
-					<a class="button landing-primary" href="${hasSession ? "#/dashboard" : "#/signup"}">${hasSession ? "Open my workspace" : "Get started with CAS"} <span aria-hidden="true">→</span></a>
+					<a class="button landing-primary" href="#contact" data-scroll="contact">Fund your private CAS with us <span aria-hidden="true">→</span></a>
+					<a class="button landing-secondary" href="#capabilities" data-scroll="capabilities">Explore CAS Advance <span aria-hidden="true">↓</span></a>
 				</div>
-				<p class="landing-assurance"><span aria-hidden="true">✓</span> Built for everyday bookkeeping and review</p>
+				<div class="landing-proof-chips" aria-label="Build principles">
+					<span>Private deployment</span><span>Tailored workflow</span><span>BIR-ready foundations</span>
+				</div>
 			</div>
-			<div class="ledger-scene" role="img" aria-label="Illustration of an office-supplies purchase recorded in the CAS journal with its receipt">
+			<div class="ledger-scene" role="img" aria-label="Illustration of a supplier invoice with CWT withheld, recorded in the CAS journal and marked BIR accepted">
 				<div class="scene-orbit scene-orbit--one"></div>
 				<div class="scene-orbit scene-orbit--two"></div>
 				<div class="receipt-slip">
 					<div class="receipt-head"><span>SUPPLIER COPY</span><span>NO. 0184</span></div>
 					<div class="receipt-rule"></div>
-					<strong>Office supplies</strong>
-					<div class="receipt-line"><span>Paper &amp; folders</span><span>₱1,800</span></div>
-					<div class="receipt-line"><span>Ink &amp; pens</span><span>₱1,200</span></div>
-					<div class="receipt-total"><span>TOTAL</span><strong>₱3,000.00</strong></div>
-					<div class="receipt-stamp">RECEIPT<br>ATTACHED</div>
+					<strong>Professional services</strong>
+					<div class="receipt-line"><span>Service fee</span><span>₱5,000.00</span></div>
+					<div class="receipt-line"><span>Less: CWT</span><span>(₱250.00)</span></div>
+					<div class="receipt-total"><span>NET PAYABLE</span><strong>₱4,750.00</strong></div>
+					<small class="receipt-note">Illustrative only · actual CWT follows the applicable ATC.</small>
+					<div class="receipt-stamp">BIR<br>ACCEPTED</div>
 				</div>
 				<div class="ledger-card">
-					<div class="ledger-card-top"><span>CAS <i>·</i> JOURNAL</span><span class="ledger-live"><i></i> RECORDED</span></div>
+					<div class="ledger-card-top"><span>CAS <i>·</i> JOURNAL</span><span class="ledger-approval-stamp">BIR APPROVED</span></div>
 					<p class="ledger-date">TODAY’S ENTRY <span>GJ-2026-0184</span></p>
-					<h2>Office supplies paid in cash</h2>
-					<div class="ledger-mini-row"><span>Office supplies expense</span><strong>₱3,000.00</strong></div>
-					<div class="ledger-mini-row"><span>Cash on hand</span><strong>₱3,000.00</strong></div>
+					<h2>Tax-deductible business expense</h2>
+					<div class="ledger-mini-row"><span>Deductible service expense</span><strong>₱5,000.00</strong></div>
+					<div class="ledger-mini-row"><span>CWT payable</span><strong>₱250.00</strong></div>
+					<div class="ledger-mini-row"><span>Accounts payable</span><strong>₱4,750.00</strong></div>
 					<div class="ledger-balance"><span>Entry check</span><strong><span>✓</span> Debits and credits balance</strong></div>
 				</div>
-				<div class="scene-note"><span class="scene-note-icon">↗</span><span>One purchase<br><strong>ready to review</strong></span></div>
-				<p class="scene-caption">A simple transaction, recorded with its supporting receipt.</p>
+				<p class="scene-caption">A supplier payment with withholding recorded in the journal.</p>
 			</div>
 		</section>
 
-		<section class="landing-proof" id="tools" aria-label="What CAS helps you keep together">
-			<div><span class="proof-index">01</span><strong>Transactions</strong><small>Books that add up</small></div>
-			<div><span class="proof-index">02</span><strong>Receipts</strong><small>Evidence close at hand</small></div>
-			<div><span class="proof-index">03</span><strong>Reports</strong><small>A clearer view to review</small></div>
-			<div><span class="proof-index">04</span><strong>Compliance records</strong><small>Important dates in one place</small></div>
+		<section class="landing-contact" id="contact" aria-labelledby="contact-title">
+			<div class="contact-shell">
+				<aside class="contact-aside">
+					<p class="eyebrow"><span class="eyebrow-dot"></span> Start a build conversation</p>
+					<h2 id="contact-title">Tell us about<br><em>your private CAS.</em></h2>
+					<p>Share what your team needs to record, control, and report. We’ll discuss what fits the CAS Advance foundation and what needs a custom build.</p>
+					<div class="contact-aside-rule"></div>
+					<dl class="contact-details">
+						<div><dt>Best for</dt><dd>Private CAS scope, workflows, and reporting needs</dd></div>
+						<div><dt>Helpful to include</dt><dd>Company size, current tools, VAT status, modules, and timeline</dd></div>
+					</dl>
+				</aside>
+
+				<div class="contact-main">
+					<div class="contact-card">
+						<div class="contact-card-head">
+							<div><p class="eyebrow">Tell us about the build</p><h2>What does your team need?</h2></div>
+							<span class="contact-mark" aria-hidden="true">CAS</span>
+						</div>
+						<div class="notice notice--success" id="contact-success" role="status" hidden></div>
+						<div class="notice notice--error" id="contact-error" role="alert" hidden></div>
+						<form id="contact-form">
+							<div class="contact-form-grid">
+								<div class="field">
+									<label for="contact-name">Name</label>
+									<input id="contact-name" name="name" autocomplete="name" required maxlength="120">
+								</div>
+								<div class="field">
+									<label for="contact-email">Email address</label>
+									<input id="contact-email" name="email" type="email" autocomplete="email" required maxlength="254">
+								</div>
+								<div class="field">
+									<label for="contact-phone">Phone <span>(optional)</span></label>
+									<input id="contact-phone" name="phone" type="tel" autocomplete="tel" maxlength="40">
+								</div>
+								<div class="field">
+									<label for="contact-subject">Subject</label>
+									<select id="contact-subject" name="subject" required>
+										<option value="">Choose a topic</option>
+										<option value="Private CAS build">Private CAS build</option>
+										<option value="General inquiry">General inquiry</option>
+										<option value="Account setup">Account setup</option>
+										<option value="Journal entries">Journal entries</option>
+										<option value="Reports and financial statements">Reports and financial statements</option>
+										<option value="Compliance and filing">Compliance and filing</option>
+										<option value="Technical support">Technical support</option>
+									</select>
+								</div>
+							</div>
+							<div class="field">
+								<label for="contact-message">Message</label>
+								<textarea id="contact-message" name="message" required maxlength="5000" placeholder="What should your system record, control, and report? You can also share your current tools, VAT status, must-have modules, timeline, or budget range."></textarea>
+								<p class="field-hint"><span id="contact-message-count">0</span>/5000 characters</p>
+							</div>
+							<div class="contact-consent">
+								<input id="contact-consent" name="consent" type="checkbox" required>
+								<label for="contact-consent">I agree to have CAS use this information to respond to my inquiry.</label>
+							</div>
+							<div class="contact-actions">
+								<button class="button contact-submit" type="submit">Send inquiry <span aria-hidden="true">→</span></button>
+								<a class="contact-back" href="#top" data-scroll="top">Back to top</a>
+							</div>
+						</form>
+					</div>
+				</div>
+			</div>
 		</section>
 
-		<section class="story-section" id="story">
+		<section class="story-section" id="story" aria-labelledby="story-title">
 			<div class="story-intro">
-				<p class="eyebrow">A day in Ana’s business · 00:45</p>
-				<h2>From one receipt<br>to a clearer picture.</h2>
-				<p>Follow a familiar purchase from the moment it happens to the moment Ana reviews her books.</p>
-				<a href="${hasSession ? "#/dashboard" : "#/signup"}" class="story-start-link">${hasSession ? "Go to your workspace" : "Start your CAS story"} <span aria-hidden="true">→</span></a>
+				<p class="eyebrow">A considered build, from first brief to handover</p>
+				<h2 id="story-title">From brief to private system.</h2>
+				<p>We map how your team works, shape the right scope, then build and test your system around real business scenarios.</p>
+				<p class="story-report-note">That working flow is the baseline. Your build adapts it to your business.</p>
 			</div>
 			<div class="story-steps">
-				<div class="story-video-panel">
+				<article class="story-step"><span class="story-step-marker">01</span><span class="story-step-time">DISCOVERY</span><h3>Map how you work</h3><p>Review your entities, COA, books, VAT/CWT flow, approval rules, and reporting needs.</p></article>
+				<article class="story-step"><span class="story-step-marker">02</span><span class="story-step-time">BLUEPRINT &amp; SCOPE</span><h3>Set the build plan</h3><p>Define modules, data migration, access roles, and BIR-ready requirements.</p></article>
+				<article class="story-step"><span class="story-step-marker">03</span><span class="story-step-time">BUILD</span><h3>Develop and test</h3><p>Build your private CAS on a proven foundation and test it with real scenarios.</p></article>
+				<article class="story-step"><span class="story-step-marker">04</span><span class="story-step-time">LAUNCH &amp; HANDOVER</span><h3>Put it in your team’s hands</h3><p>Migrate data, train your team, and support registration and ongoing changes.</p></article>
+				<div class="story-video-panel" id="demo-video">
 					<video controls playsinline preload="metadata" aria-label="Ana’s CAS accounting demo">
 						<source src="./assets/ana-cas-demo.mp4" type="video/mp4">
 						Your browser does not support video playback. <a href="./assets/ana-cas-demo.mp4">Open the demo video.</a>
 					</video>
-					<p>Watch Ana record a purchase, keep its receipt, and review her books.</p>
+					<p>See how a transaction is recorded, supported, and reviewed in CAS Advance.</p>
 				</div>
-				<article class="story-step">
-					<div class="story-step-marker"><span>01</span></div>
-					<div class="story-step-time">00:00 — 00:06 <span>THE EVERYDAY MOMENT</span></div>
-					<h3>A purchase at the end of a busy day.</h3>
-					<p>Ana has bought office supplies for her business. The receipt is on her desk, and she needs to record the purchase.</p>
-				</article>
-				<article class="story-step">
-					<div class="story-step-marker"><span>02</span></div>
-					<div class="story-step-time">00:06 — 00:15 <span>RECORD IT</span></div>
-					<h3>She describes what happened.</h3>
-					<p>She enters, “Bought office supplies for 3,000 pesos in cash.” CAS prepares a journal entry and checks that the amounts balance.</p>
-				</article>
-				<article class="story-step">
-					<div class="story-step-marker"><span>03</span></div>
-					<div class="story-step-time">00:15 — 00:22 <span>KEEP THE EVIDENCE</span></div>
-					<h3>The receipt stays with the record.</h3>
-					<p>Ana attaches a photo of the receipt, so the supporting document is easy to find when she needs to review it.</p>
-				</article>
-				<article class="story-step">
-					<div class="story-step-marker"><span>04</span></div>
-					<div class="story-step-time">00:22 — 00:31 <span>SEE THE BIGGER PICTURE</span></div>
-					<h3>Her books become easier to follow.</h3>
-					<p>From her dashboard, Ana can open the ledger and trial balance to review where money came from and where it went.</p>
-				</article>
-				<article class="story-step">
-					<div class="story-step-marker"><span>05</span></div>
-					<div class="story-step-time">00:31 — 00:45 <span>PREPARE TO REVIEW</span></div>
-					<h3>Reports are ready for a conversation.</h3>
-					<p>Ana views financial statements and BIR-oriented reports, then reviews them with her accountant before filing.</p>
-				</article>
+			</div>
+		</section>
+
+		<section class="landing-section private-section" id="why-private" aria-labelledby="private-title">
+			<div class="landing-section-inner">
+				<div class="landing-section-heading landing-section-heading--stacked">
+					<p class="eyebrow">A system that fits your operation</p>
+					<h2 id="private-title">Why build your own private system?</h2>
+					<p>Off-the-shelf tools force your process into their template. A private system is built around your entity structure, approval flow, chart of accounts, and reporting needs.</p>
+				</div>
+				<div class="landing-card-grid private-grid">
+					<article class="landing-card"><span class="landing-card-index">01</span>
+						<h3>Your workflow, not a template</h3><p>Custom approvals, roles, fields, and transaction flow.</p>
+					</article>
+					<article class="landing-card"><span class="landing-card-index">02</span>
+						<h3>Private by design</h3><p>Built for your business, not shared multi-tenant defaults.</p>
+					</article>
+					<article class="landing-card"><span class="landing-card-index">03</span>
+						<h3>Built on a working core</h3><p>CAS Advance demonstrates journals, ledgers, VAT/CWT, periods, audit trail, and reports.</p>
+					</article>
+					<article class="landing-card"><span class="landing-card-index">04</span>
+						<h3>Fund a real asset</h3><p>Invest in a system your team can own and evolve, not just another subscription.</p>
+					</article>
+				</div>
+			</div>
+		</section>
+
+		<section class="landing-section reports-section" id="capabilities" aria-labelledby="reports-title">
+			<div class="landing-section-inner">
+				<div class="landing-section-heading landing-section-heading--stacked">
+					<p class="eyebrow">Built on CAS Advance</p>
+					<h2 id="reports-title">Complete CAS capabilities, already proven in CAS Advance</h2>
+					<p>Your private build can start from the CAS Advance foundation and adapt the parts you need.</p>
+				</div>
+				<div class="landing-card-grid capability-grid">
+					${casReports.map(([title, description], index) => `<article class="landing-card report-card">
+						<span class="landing-card-index">${String(index + 1).padStart(2, "0")}</span>
+						<h3>${title}</h3>
+						<p>${description}</p>
+					</article>`).join("")}
+				</div>
+			</div>
+		</section>
+
+		<section class="landing-section bir-section" id="bir-ready" aria-labelledby="bir-title">
+			<div class="landing-section-inner">
+				<div class="landing-section-heading landing-section-heading--stacked">
+					<div class="bir-heading-line">
+						<p class="eyebrow">Philippine books · invoicing workflows</p>
+						<span class="landing-badge">BIR-ready by design</span>
+					</div>
+					<h2 id="bir-title">BIR-ready CAS and EIS foundations</h2>
+					<p>Built around Philippine books-of-accounts and invoicing rules, so your private system starts compliance-aware.</p>
+				</div>
+				<div class="landing-card-grid bir-grid">
+					${birFeatures.map((feature) => `<article class="landing-card bir-card">
+						<div class="landing-card-meta"><span>${feature.group}</span><div class="landing-tags">${feature.tags.map((tag) => `<span>${tag}</span>`).join("")}</div></div>
+						<h3>${feature.title}</h3>
+						<p>${feature.description}</p>
+					</article>`).join("")}
+				</div>
+				<p class="landing-verification-note">Final BIR registration, PTU, ACKN, or EIS compliance depends on the taxpayer’s configuration, registration status, and applicable BIR requirements.</p>
+			</div>
+		</section>
+
+		<section class="landing-section audience-section" aria-labelledby="audience-title">
+			<div class="landing-section-inner">
+				<div class="landing-section-heading landing-section-heading--stacked">
+					<p class="eyebrow">Made for teams with a particular way of working</p>
+					<h2 id="audience-title">Who this is for</h2>
+				</div>
+				<div class="landing-card-grid audience-grid">
+					<article class="landing-card"><h3>Growing businesses</h3><p>Outgrowing spreadsheets or rigid SaaS tools.</p></article>
+					<article class="landing-card"><h3>Groups and multi-entity operations</h3><p>Needing custom controls across companies and teams.</p></article>
+					<article class="landing-card"><h3>Accounting firms and CFO teams</h3><p>Looking for a private, client-ready system.</p></article>
+				</div>
+				<p class="audience-note">Need a standard CAS quickly? We can start from CAS Advance. Need a tailored private system? We scope a build.</p>
 			</div>
 		</section>
 
 		<section class="landing-close">
 			<div class="close-ornament" aria-hidden="true">CAS</div>
-			<p class="eyebrow">A better view of your books</p>
-			<h2>Make room for the work<br>that matters.</h2>
-			<p>Keep everyday entries, source documents, and useful reports together in one place.</p>
-			<a class="button landing-primary" href="${hasSession ? "#/dashboard" : "#/signup"}">${hasSession ? "Open your workspace" : "Get started with CAS"} <span aria-hidden="true">→</span></a>
-			<small>Reports support bookkeeping and review. Confirm filing requirements with your accountant.</small>
+			<p class="eyebrow">Built around your operation</p>
+			<h2>Fund a system that fits<br>your business.</h2>
+			<p>Tell us what your team needs to record, control, and report. We will tell you what can be built from CAS Advance and what needs custom work.</p>
+			<a class="button landing-primary" href="#contact" data-scroll="contact">Start scoping your build <span aria-hidden="true">→</span></a>
+			<small>CAS supports bookkeeping and filing preparation; confirm filing requirements with your accountant. Final registration depends on the taxpayer’s setup.</small>
 		</section>
 
 		<footer class="landing-footer">
-			<a href="#/" class="landing-brand" aria-label="CAS home"><span class="brand-image-frame"><img class="brand-logo" src="./assets/cas-play-mark.png" alt=""></span><span><strong>CAS Advace</strong><small>Accounting, made clearer</small></span></a>
-			<p>Computerized accounting for clearer records and confident review.</p>
+			<a href="#/" class="landing-brand" aria-label="CAS home"><span class="brand-image-frame"><img class="brand-logo" src="./assets/cas-play-mark.png" alt=""></span><span><strong>CAS Advance</strong><small>Accounting, made clearer</small></span></a>
+			<p>CAS Advance is our in-house build. We also develop private, tailored computerized accounting systems.</p>
 			<a href="${hasSession ? "#/dashboard" : "#/login"}">${hasSession ? "Open workspace" : "Sign in"} <span aria-hidden="true">↗</span></a>
 		</footer>
-	</main>`;
-}
-
-function renderContact() {
-	const hasSession = Boolean(getToken());
-	root.innerHTML = `<main class="contact-page">
-		<header class="contact-header">
-			<a href="#/" class="landing-brand" aria-label="CAS home">
-				<span class="brand-image-frame"><img class="brand-logo" src="./assets/cas-play-mark.png" alt=""></span>
-				<span><strong>CAS Advace</strong><small>Accounting, made clearer</small></span>
-			</a>
-			<nav class="contact-nav" aria-label="Contact page navigation">
-				<a href="#/">Home</a>
-				<a class="button button--quiet" href="${hasSession ? "#/dashboard" : "#/login"}">${hasSession ? "Open workspace" : "Sign in"}</a>
-			</nav>
-		</header>
-
-		<section class="contact-shell">
-			<aside class="contact-aside">
-				<p class="eyebrow"><span class="eyebrow-dot"></span> Start a conversation</p>
-				<h1>Tell us what<br><em>you need.</em></h1>
-				<p>Questions about CAS, account setup, reports, or compliance? Send a note and our team will respond.</p>
-				<div class="contact-aside-rule"></div>
-				<dl class="contact-details">
-					<div><dt>Best for</dt><dd>Product, setup, and bookkeeping questions</dd></div>
-					<div><dt>Response</dt><dd>Usually within one business day</dd></div>
-				</dl>
-			</aside>
-
-			<div class="contact-main">
-				<div class="contact-card">
-					<div class="contact-card-head">
-						<div><p class="eyebrow">Send an inquiry</p><h2>How can we help?</h2></div>
-						<span class="contact-mark" aria-hidden="true">CAS</span>
-					</div>
-					<div class="notice notice--success" id="contact-success" role="status" hidden></div>
-					<div class="notice notice--error" id="contact-error" role="alert" hidden></div>
-					<form id="contact-form">
-						<div class="contact-form-grid">
-							<div class="field">
-								<label for="contact-name">Name</label>
-								<input id="contact-name" name="name" autocomplete="name" required maxlength="120">
-							</div>
-							<div class="field">
-								<label for="contact-email">Email address</label>
-								<input id="contact-email" name="email" type="email" autocomplete="email" required maxlength="254">
-							</div>
-							<div class="field">
-								<label for="contact-phone">Phone <span>(optional)</span></label>
-								<input id="contact-phone" name="phone" type="tel" autocomplete="tel" maxlength="40">
-							</div>
-							<div class="field">
-								<label for="contact-subject">Subject</label>
-								<select id="contact-subject" name="subject" required>
-									<option value="">Choose a topic</option>
-									<option value="General inquiry">General inquiry</option>
-									<option value="Account setup">Account setup</option>
-									<option value="Journal entries">Journal entries</option>
-									<option value="Reports and financial statements">Reports and financial statements</option>
-									<option value="Compliance and filing">Compliance and filing</option>
-									<option value="Technical support">Technical support</option>
-								</select>
-							</div>
-						</div>
-						<div class="field">
-							<label for="contact-message">Message</label>
-							<textarea id="contact-message" name="message" required maxlength="5000" placeholder="Share a little context so we can point you in the right direction…"></textarea>
-							<p class="field-hint"><span id="contact-message-count">0</span>/5000 characters</p>
-						</div>
-						<div class="contact-consent">
-							<input id="contact-consent" name="consent" type="checkbox" required>
-							<label for="contact-consent">I agree to have CAS use this information to respond to my inquiry.</label>
-						</div>
-						<div class="contact-actions">
-							<button class="button contact-submit" type="submit">Send inquiry <span aria-hidden="true">→</span></button>
-							<a class="contact-back" href="#/">Back to CAS</a>
-						</div>
-					</form>
-				</div>
-			</div>
-		</section>
 	</main>`;
 
 	const message = root.querySelector("#contact-message");
@@ -646,8 +759,17 @@ function renderContact() {
 	});
 }
 
+function renderContact() {
+	renderLanding();
+	document.getElementById("contact")?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 function renderAuth() {
 	const signup = currentRoute() === "/signup";
+	const humanCheck = signup
+		? { first: Math.floor(Math.random() * 8) + 2, second: Math.floor(Math.random() * 8) + 2 }
+		: null;
+	signupHumanAnswer = humanCheck ? humanCheck.first + humanCheck.second : null;
 	root.innerHTML = `<main class="auth-screen">
 		<section class="auth-panel">
 			<div class="brand-lockup" style="padding:0;border:0">
@@ -674,7 +796,13 @@ function renderAuth() {
 					${signup ? `<div class="field"><label for="auth-username">Username</label><input id="auth-username" name="username" autocomplete="username" required minlength="1"><p class="field-hint" id="username-status" aria-live="polite"></p></div>
 						<div class="field"><label for="auth-email">Email address</label><input id="auth-email" type="email" name="email" autocomplete="email" required></div>
 						<div class="field"><label for="auth-password">Password</label><input id="auth-password" type="password" name="password1" autocomplete="new-password" required></div>
-						<div class="field"><label for="auth-confirm">Confirm password</label><input id="auth-confirm" type="password" name="password2" autocomplete="new-password" required></div>`
+						<div class="field"><label for="auth-confirm">Confirm password</label><input id="auth-confirm" type="password" name="password2" autocomplete="new-password" required></div>
+						<div class="field human-check">
+							<label for="auth-human-answer">Human check: what is ${humanCheck.first} + ${humanCheck.second}?</label>
+							<input id="auth-human-answer" name="human_verification" type="number" inputmode="numeric" min="0" step="1" autocomplete="off" aria-describedby="signup-human-hint signup-human-error" required>
+							<p class="field-hint" id="signup-human-hint">Enter the sum to create your account.</p>
+							<p class="field-hint human-check-error" id="signup-human-error" role="alert" hidden>Please check your answer and try again.</p>
+						</div>`
 						: `<div class="field"><label for="auth-username">Username</label><input id="auth-username" name="username" autocomplete="username" required></div>
 						<div class="field"><label for="auth-password">Password</label><input id="auth-password" type="password" name="password" autocomplete="current-password" required></div>`}
 					<button class="button" type="submit" style="width:100%;margin-top:5px">${signup ? "Create account" : "Sign in"}</button>
@@ -901,6 +1029,19 @@ async function renderResource(key, prefix = "") {
 	const route = currentRoute();
 	const payload = await loadList(config.endpoint);
 	const records = recordsFrom(payload);
+	if (key === "tax-codes") {
+		const accounts = await fetchAll("accounts/");
+		config = {
+			...config,
+			fields: config.fields.map((field) => field.type === "relation" ? {
+				...field,
+				options: accounts.filter((account) => account.is_active).map((account) => ({
+					value: account.id,
+					label: `${account.code} · ${account.name}`,
+				})),
+			} : field),
+		};
+	}
 	if (key === "inventory-items") {
 		const accounts = await fetchAll("accounts/");
 		config = {
@@ -1020,9 +1161,25 @@ async function renderEntries() {
 	const supplierOptions = suppliers.map((partner) => `<option value="${esc(partner.id)}">${esc(partner.code)} · ${esc(partner.name)}</option>`).join("");
 	const cwtCodeOptions = withholdingTaxCodes.filter((code) => code.is_active).map((code) => `<option value="${esc(code.id)}">${esc(code.atc_code)} · ${esc(code.rate)}% · ${esc(code.income_payment_classification)}</option>`).join("");
 	const narrativeExamples = [
-		{ label: "Cash expense", text: "Paid PHP 3,000 for office supplies in cash" },
-		{ label: "Debit-card expense", text: "Paid PHP 3,000 for office supplies by debit card" },
-		{ label: "Inventory on credit", text: "Purchased PHP 8,000 of inventory on credit" },
+		{ label: "GJ — Debit expense", text: "GJ debit PHP 2,000 depreciation expense and credit accumulated depreciation" },
+		{ label: "GJ — Credit liability", text: "GJ credit PHP 5,000 accrued utilities payable and debit utilities expense" },
+		{ label: "GJ — Correction debit", text: "GJ correcting entry debit PHP 1,500 office supplies expense and credit cash" },
+		{ label: "GL — Debit asset", text: "GL debit PHP 20,000 computer equipment and credit cash" },
+		{ label: "GL — Credit income", text: "GL credit PHP 12,000 service income and debit accounts receivable" },
+		{ label: "GL — Transfer credit", text: "GL debit PHP 10,000 cash in bank and credit cash on hand" },
+		{ label: "CR — Debit cash", text: "CR debit PHP 12,500 cash and credit consulting service income" },
+		{ label: "CR — Credit income", text: "CR received cash for PHP 7,500 product sales" },
+		{ label: "CR — Debit bank", text: "CR received PHP 25,000 in bank for professional fees" },
+		{ label: "CD — Debit expense", text: "CD debit PHP 3,000 office supplies expense and credit cash" },
+		{ label: "CD — Credit bank", text: "Paid PHP 8,000 utilities by bank transfer" },
+		{ label: "CD — Credit accounts payable", text: "Paid PHP 6,000 accounts payable in cash" },
+		{ label: "SJ — Debit receivable", text: "SJ debit accounts receivable PHP 18,000 and credit service income" },
+		{ label: "SJ — Credit revenue", text: "Billed customer PHP 11,200 for VAT-inclusive sales" },
+		{ label: "SJ — Credit CWT", text: "Billed customer PHP 10,000 for services with 2% CWT withheld" },
+		{ label: "PJ — Debit inventory", text: "PJ debit PHP 8,000 inventory and credit accounts payable" },
+		{ label: "PJ — Credit supplier payable", text: "Purchased office supplies PHP 3,500 on account" },
+		{ label: "PJ — Debit expense", text: "PJ debit PHP 5,000 rent expense and credit accounts payable" },
+		{ label: "Advance — Credit liability", text: "Received PHP 15,000 advance payment for services not yet earned" },
 	];
 	pageSlot(`${heading("Books of accounts", "Journal entries", "Record balanced transactions, attach source documents, or use narrative entry assistance.",
 		'<a class="button button--quiet" href="#/receipts">Manage receipts</a>')}
@@ -1049,9 +1206,9 @@ async function renderEntries() {
 			</form>`)}
 			${card("Narrative assistant", `<form id="narrative-form">
 				<div class="field"><label>Describe the transaction</label><textarea name="transaction_text" rows="5" required placeholder="Paid 3,000 for office supplies in cash on 2026-02-19"></textarea>
-					<p class="field-hint">The assistant prepares the entry from text. Review the posted entry and attach source images from Receipts &amp; invoices.</p>
+					<p class="field-hint">The assistant prepares the entry from text. Income is credited; cash or Accounts Receivable is debited for cash or credit sales. VAT-inclusive sales separate revenue and Output VAT, CWT is debited to CWT Receivable, and advance payments credit Unearned Revenue. Review the posted entry and attach source images from Receipts &amp; invoices.</p>
 					<div class="narrative-examples" role="group" aria-label="Narrative examples">
-						<span class="field-hint">Try a sample:</span>
+						<span class="field-hint">Try a sample by book type and debit/credit side:</span>
 						${narrativeExamples.map((example) => `<button class="button button--quiet button--small" type="button" data-action="narrative-example" data-example="${esc(example.text)}">${esc(example.label)}</button>`).join("")}
 					</div>
 					<p class="field-hint">Cash uses the cash account; debit card uses a bank account; “on credit” uses Accounts Payable. Credit cards are not mapped separately by the current backend.</p>
@@ -1094,6 +1251,7 @@ function rowsForReport(payload, slug) {
 	if (Array.isArray(payload)) return payload;
 	if (!payload || typeof payload !== "object") return [];
 	if (Array.isArray(payload.results)) return payload.results;
+	if (Array.isArray(payload.rows)) return payload.rows;
 	if (Array.isArray(payload.entries)) return payload.entries;
 	if (Array.isArray(payload.rows)) return payload.rows;
 	if (Array.isArray(payload.journal_line_rows)) return payload.journal_line_rows;
@@ -1116,7 +1274,7 @@ function genericObjectTable(rows) {
 function reportMetrics(payload, slug) {
 	const moneyMetric = (label, value) => metric(label, dashboardCurrency(value));
 	const countMetric = (label, value) => metric(label, formatValue(value));
-	if (slug === "journal" || slug === "sales-journal" || slug === "purchases-journal") {
+	if (slug === "journal" || slug === "cash-receipts" || slug === "sales-journal" || slug === "purchases-journal") {
 		return [
 			countMetric("Posted entries", payload?.posted_entry_count),
 			countMetric("Voided entries", payload?.voided_entry_count),
@@ -1139,6 +1297,14 @@ function reportMetrics(payload, slug) {
 			moneyMetric("Recognized CWT", payload?.recognized_cwt_total),
 			countMetric("Tagged lines", payload?.count || 0),
 			countMetric("CWT events", payload?.cwt_rows?.length || 0),
+		].join("");
+	}
+	if (slug === "withholding-2306" || slug === "withholding-2307") {
+		return [
+			countMetric("Certificates", payload?.count || 0),
+			moneyMetric("Gross income payments", (payload?.rows || []).reduce((sum, row) => sum + Number(row.gross_income_payment || 0), 0)),
+			moneyMetric("Tax withheld", (payload?.rows || []).reduce((sum, row) => sum + Number(row.tax_withheld || 0), 0)),
+			countMetric("Generation status", payload?.generation_status),
 		].join("");
 	}
 	if (slug === "ledger") {
@@ -1208,7 +1374,7 @@ function reportHeaderCard(payload) {
 
 function reportBody(slug, payload, rows) {
 	const amountColumn = (key = "amount") => reportMoneyColumn(key, "Amount");
-	if (slug === "journal" || slug === "sales-journal" || slug === "purchases-journal") {
+	if (slug === "journal" || slug === "cash-receipts" || slug === "sales-journal" || slug === "purchases-journal") {
 		const entries = rows;
 		const lines = entries.flatMap((entry) => (entry.lines || []).map((line) => ({
 			entry_no: entry.entry_no,
@@ -1354,6 +1520,22 @@ function reportBody(slug, payload, rows) {
 			{ key: "is_voided", label: "Status", render: (row) => row.is_voided ? `<span class="pill pill--danger">Voided</span>` : `<span class="pill">Posted</span>` },
 		]))}${pager(payload)}`;
 	}
+	if (slug === "withholding-2306" || slug === "withholding-2307") {
+		return `${payload?.generation_status !== "READY" ? `<div class="notice">${payload?.generation_status === "NO_DATA" ? "No payor-side withholding transactions are available for this period. " : ""}${payload?.incomplete_partner_names?.length ? `Incomplete partner TIN/branch: ${esc(payload.incomplete_partner_names.join(", "))}. ` : ""}${payload?.missing_atc_descriptions?.length ? `Missing ATC: ${esc(payload.missing_atc_descriptions.join(", "))}. ` : ""}</div>` : ""}
+		${payload?.report_note ? `<p class="field-hint">${esc(payload.report_note)}</p>` : ""}
+		${card(`BIR Form ${slug.endsWith("2306") ? "2306" : "2307"} certificates`, tableMarkup(rows, [
+			{ key: "partner_name", label: "Payee" },
+			{ key: "partner_tin", label: "TIN" },
+			{ key: "partner_tin_branch", label: "Branch" },
+			{ key: "atc_code", label: "ATC" },
+			{ key: "income_payment_classification", label: "Income classification" },
+			reportMoneyColumn("gross_income_payment", "Gross income payment"),
+			reportMoneyColumn("tax_base", "Tax base"),
+			reportMoneyColumn("tax_withheld", "Tax withheld"),
+		]))}
+		<div class="form-actions no-print"><button class="button" type="button" data-action="download-withholding-certificate" data-form="${slug.endsWith("2306") ? "2306" : "2307"}">Download PDF</button></div>
+		${pager(payload)}`;
+	}
 	if (slug === "ledger") {
 		if (payload?.account_summary?.account_id) {
 			return `${card(`${payload.account_summary.account_code} · ${payload.account_summary.account_name}`, tableMarkup(rows, [
@@ -1412,7 +1594,8 @@ function reportBody(slug, payload, rows) {
 			<div class="report-total"><span>Other comprehensive income</span><strong>${esc(dashboardCurrency(income.other_comprehensive_income))}</strong></div>
 			<div class="report-total"><span>Total comprehensive income</span><strong>${esc(dashboardCurrency(income.total_comprehensive_income))}</strong></div>
 			<p class="field-hint">${esc(income.presentation_standard || "")}. Unclassified accounts: ${esc((payload?.missing_account_classifications || []).join(", ") || "none")}.</p>`)}
-			${card(`Statement of financial position · as of ${esc(payload?.balance_sheet_as_of || "")} ${balanceStatus}`, `
+			${card(`Statement of financial position · as of ${esc(payload?.balance_sheet_as_of || "")}`, `
+				<p>${balanceStatus}</p>
 				${card("Current assets", tableMarkup(position.current_assets || [], accountColumns))}
 				${card("Non-current assets", tableMarkup(position.noncurrent_assets || [], accountColumns))}
 				${card("Unclassified assets", tableMarkup(position.unclassified_assets || [], accountColumns))}
@@ -1591,11 +1774,15 @@ async function renderProfile() {
 		["accreditation_number", "CAS accreditation number (ACCN)", "text"],
 		["permit_to_use_number", "Permit to Use number (PTU)", "text"],
 		["fiscal_year_start_month", "Fiscal-year start month (1–12)", "month"],
+		["fiscal_year_variant", "Fiscal-year variant", "readonly-default-k0"],
+		["periodicity", "Periodicity / period code", "readonly-default-m"],
+		["periods_per_year", "Periods per year", "readonly-default-12"],
+		["posting_period_control", "Posting-period control", "readonly-current-only"],
 		["is_withholding_agent", "This business is a withholding agent", "boolean"],
 		["cwt_receivable_account_id", "CWT receivable asset account", "receivable-account"],
 		["cwt_payable_account_id", "CWT payable liability account", "payable-account"],
 		["cash_flow_method", "Cash-flow presentation", "readonly"],
-		["inventory_valuation_method", "Inventory valuation", "readonly"],
+		["inventory_valuation_method", "Inventory valuation", "inventory-method"],
 	];
 	const controls = fields.map(([key, label, type]) => `<div class="field"><label for="profile-${key}">${label}</label>${
 		type === "select"
@@ -1604,6 +1791,12 @@ async function renderProfile() {
 				? `<textarea id="profile-${key}" name="${key}" rows="4">${esc(profile[key])}</textarea>`
 				: type === "month"
 					? `<input id="profile-${key}" name="${key}" type="number" min="1" max="12" value="${esc(profile[key] || 1)}" required>`
+					: type.startsWith("readonly-default")
+					? `<input id="profile-${key}" value="${esc(type === "readonly-default-k0" ? "K0" : type === "readonly-default-m" ? "M — Monthly" : "12")}" readonly>`
+					: type === "readonly-current-only"
+					? `<input id="profile-${key}" value="Current period only" readonly>`
+					: type === "inventory-method"
+						? `<select id="profile-${key}" name="${key}"><option value="FIFO" ${profile[key] === "FIFO" ? "selected" : ""}>FIFO</option><option value="WEIGHTED_AVERAGE" ${profile[key] === "WEIGHTED_AVERAGE" ? "selected" : ""}>Weighted average</option><option value="SPECIFIC" ${profile[key] === "SPECIFIC" ? "selected" : ""}>Specific cost per movement</option></select>`
 					: type === "boolean"
 						? `<input id="profile-${key}" name="${key}" type="checkbox" value="true" ${profile[key] ? "checked" : ""}>`
 						: type === "receivable-account" || type === "payable-account"
@@ -1614,8 +1807,8 @@ async function renderProfile() {
 		}</div>`).join("");
 	pageSlot(`${heading("Settings", "Business profile", "These details are used when preparing receipts, invoices, and tax reports.")}
 		<div class="dashboard-grid">
-			${card("Business and statutory header", `<form id="profile-form"><div class="form-grid">${controls}</div><p class="field-hint">January is the calendar-year default; choose another start month only for an approved fiscal year. Fiscal-year settings are locked after journal entries exist. Periods are monthly and remain manually lockable. Select separate CWT receivable (asset) and payable (liability) accounts before CWT posting; the system does not assume account codes.</p><div class="form-actions"><button class="button" type="submit">Save profile</button></div></form>`)}
-			${card("Reporting defaults", `<dl><dt class="muted">Year type</dt><dd>${Number(profile.fiscal_year_start_month) === 1 ? "Calendar" : "Fiscal"}</dd><dt class="muted">Periodicity</dt><dd>Monthly · 12 periods</dd><dt class="muted">Posting control</dt><dd>Manual period locks</dd></dl><p class="field-hint">Generated report headers are marked incomplete until required registered-name, address, TIN, ACCN, and PTU fields are supplied. Report output is not a BIR approval or filing certification.</p>`)}
+			${card("Business and statutory header", `<form id="profile-form"><div class="form-grid">${controls}</div><p class="field-hint">January is the calendar-year default; choose another start month only for an approved fiscal year. Fiscal-year settings are locked after journal entries exist. Periods are monthly and remain lockable. Inventory valuation defaults to FIFO and cannot change after inventory movements are posted. The Philippine starter COA and tax accounts are editable; CWT receivable/payable mappings use the default codes until you replace them.</p><div class="form-actions"><button class="button" type="submit">Save profile</button></div></form>`)}
+			${card("Reporting defaults", `<dl><dt class="muted">Year type</dt><dd>${Number(profile.fiscal_year_start_month) === 1 ? "Calendar" : "Fiscal"}</dd><dt class="muted">Fiscal-year variant</dt><dd>K0</dd><dt class="muted">Periodicity</dt><dd>M · Monthly · 12 periods</dd><dt class="muted">Posting control</dt><dd>Current period open; prior periods locked</dd></dl><p class="field-hint">Generated report headers are marked incomplete until required registered-name, address, TIN, ACCN, and PTU fields are supplied. Report output is not a BIR approval or filing certification.</p>`)}
 			${card("Account", `<dl><dt class="muted">Username</dt><dd>${esc(profile.username)}</dd><dt class="muted">Profile created</dt><dd>${esc(profile.created_at || "—")}</dd></dl>
 				<p class="field-hint">Authentication uses a token kept in this browser tab. Signing out asks the backend to revoke it.</p>`)}
 		</div>`);
@@ -1962,6 +2155,14 @@ async function clickAction(button) {
 		pageUrls[currentRoute()] = null;
 		return render();
 	}
+	if (action === "download-withholding-certificate") {
+		const params = routeQueries[currentRoute()] || "";
+		await download(
+			`reports/withholding-certificates/${button.dataset.form}/${params ? `${params}&format=pdf` : "?format=pdf"}`,
+			`BIR-Form-${button.dataset.form}.pdf`,
+		);
+		return;
+	}
 	if (action === "receipt-image") {
 		const url = await openProtectedFile(`journal-entries/${id}/receipt-image/`);
 		const dialog = document.querySelector("#file-dialog");
@@ -2023,7 +2224,16 @@ async function submitForm(form) {
 		return render();
 	}
 	if (form.id === "signup-form") {
-		const result = await request("auth/signup/", { method: "POST", data: Object.fromEntries(data) });
+		const answer = data.get("human_verification");
+		const humanError = form.querySelector("#signup-human-error");
+		if (answer === null || answer.trim() === "" || !Number.isInteger(Number(answer)) || Number(answer) !== signupHumanAnswer) {
+			humanError.hidden = false;
+			form.elements.human_verification.focus();
+			return;
+		}
+		const values = Object.fromEntries(data);
+		delete values.human_verification;
+		const result = await request("auth/signup/", { method: "POST", data: values });
 		saveToken(result.token);
 		sessionStorage.setItem("cas-username", result.username);
 		window.location.hash = "/dashboard";
@@ -2223,6 +2433,10 @@ root.addEventListener("submit", async (event) => {
 });
 
 root.addEventListener("input", (event) => {
+	if (event.target.matches("#auth-human-answer")) {
+		root.querySelector("#signup-human-error").hidden = true;
+		return;
+	}
 	const input = event.target.closest("#auth-username");
 	if (!input || currentRoute() !== "/signup") return;
 	window.clearTimeout(usernameTimer);
