@@ -776,7 +776,7 @@ function renderAuth() {
 				<span class="brand-image-frame"><img class="brand-logo" src="./assets/cas-play-mark.png" alt=""></span><span><span class="brand-name">CAS Advace</span><span class="brand-caption">Accounting ledger</span></span>
 			</div>
 			<div>
-				<p class="eyebrow">Books with a clear paper trail</p>
+				<p class="eyebrow">Books with a clear trail</p>
 				<h2>Good accounting starts with a careful record.</h2>
 				<p>Record transactions, keep your books in view, and prepare the reports and compliance records your business needs.</p>
 			</div>
