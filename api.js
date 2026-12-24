@@ -15,19 +15,26 @@ export function clearToken() {
 	sessionStorage.removeItem(tokenKey);
 }
 
-function errorMessage(payload, statusCode) {
+function errorMessage(payload, statusCode, correlationId, contentType) {
+	let message = "";
 	if (payload && typeof payload === "object") {
-		if (typeof payload.detail === "string") return payload.detail;
-		return Object.entries(payload)
-			.map(([field, messages]) => {
-				const message = Array.isArray(messages)
-					? messages.map((item) => typeof item === "string" ? item : item.message || String(item)).join(" ")
-					: String(messages);
-				return `${field}: ${message}`;
-			})
-			.join(" · ");
+		if (typeof payload.detail === "string") {
+			message = payload.detail;
+		} else {
+			message = Object.entries(payload)
+				.map(([field, messages]) => {
+					const message = Array.isArray(messages)
+						? messages.map((item) => typeof item === "string" ? item : item.message || String(item)).join(" ")
+						: String(messages);
+					return `${field}: ${message}`;
+				})
+				.join(" · ");
+		}
+	} else if (typeof payload === "string" && !contentType.includes("text/html")) {
+		message = payload.trim().slice(0, 600);
 	}
-	return `Request failed (${statusCode}).`;
+	if (!message) message = `Request failed (${statusCode}).`;
+	return correlationId ? `${message} (Request ID: ${correlationId})` : message;
 }
 
 async function send(path, options = {}) {
@@ -67,8 +74,11 @@ async function send(path, options = {}) {
 		? await response.json()
 		: await response.text();
 	if (!response.ok) {
-		const error = new Error(errorMessage(payload, response.status));
+		const correlationId = response.headers.get("x-correlation-id");
+		const error = new Error(errorMessage(payload, response.status, correlationId, contentType));
 		error.status = response.status;
+		error.responseBody = payload;
+		error.correlationId = correlationId;
 		throw error;
 	}
 	return { response, payload };
