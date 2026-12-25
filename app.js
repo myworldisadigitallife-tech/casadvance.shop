@@ -1065,7 +1065,7 @@ async function renderResource(key, prefix = "") {
 	pageSlot(`${prefix}${heading("Records & controls", config.title, config.description)}
 		${key === "periods" ? `<form id="generate-fiscal-year-form" class="filter-row"><div><label for="generate-fiscal-year">Fiscal year start</label><input id="generate-fiscal-year" name="year" type="number" min="2000" max="9999" value="${new Date().getFullYear()}" required></div><div class="toolbar"><button class="button button--small" type="submit">Generate 12 monthly periods</button></div><p class="field-hint">Uses the fiscal-year start month in Business profile. Existing periods and manual lock states are preserved.</p></form>` : ""}
 		<div class="dashboard-grid">
-			${card("Record list", `<div class="table-wrap">${tableMarkup(records, columns, actions)}</div>${pager(payload, route)}`)}
+		${card("Record list", `<div class="table-wrap">${tableMarkup(records, columns, actions)}</div>${pager(payload, route)}`)}
 			${card(formTitle, `<form id="resource-form" data-resource="${esc(key)}">
 				<input type="hidden" name="record_id">
 				<div class="form-grid${key === "accounts" ? " account-form-grid" : ""}">${formFields(config)}</div>
@@ -1187,6 +1187,16 @@ async function renderEntries() {
 		'<a class="button button--quiet" href="#/receipts">Manage receipts</a>')}
 		${!accountsReady ? `<div class="notice">Create at least two active accounts and an unlocked accounting period before posting entries. Start with <a href="#/accounts">the chart of accounts</a> and <a href="#/periods">accounting periods</a>.</div>` : ""}
 		<div class="dashboard-grid">
+			${card("Narrative assistant", `<form id="narrative-form">
+				<div class="field"><label>Describe the transaction</label><textarea name="transaction_text" rows="5" required placeholder="Paid 3,000 for office supplies in cash on 2026-02-19"></textarea>
+					<p class="field-hint">The assistant prepares the entry from text. Income is credited; cash or Accounts Receivable is debited for cash or credit sales. VAT-inclusive sales separate revenue and Output VAT, CWT is debited to CWT Receivable, and advance payments credit Unearned Revenue. Review the posted entry and attach source images from Receipts &amp; invoices.</p>
+					<div class="narrative-examples" role="group" aria-label="Narrative examples">
+						<span class="field-hint">Try a sample by book type and debit/credit side:</span>
+						${narrativeExamples.map((example) => `<button class="button button--quiet button--small" type="button" data-action="narrative-example" data-example="${esc(example.text)}">${esc(example.label)}</button>`).join("")}
+					</div>
+					<p class="field-hint">Cash uses the cash account; debit card uses a bank account; “on credit” uses Accounts Payable. Credit cards are not mapped separately by the current backend.</p>
+				</div><button class="button button--quiet" type="submit">Create from narrative</button>
+			</form>`)}		
 			${card("New journal entry", `<form id="journal-form">
 				<div class="form-grid">
 					<div class="field"><label>Book</label><select name="book_type" required>${bookOptions("GJ")}</select></div>
@@ -1206,16 +1216,7 @@ async function renderEntries() {
 				<div class="field"><label>Receipt or invoice image (optional)</label><input type="file" name="receipt_image" accept="image/*"></div>
 				<div class="form-actions"><button class="button" type="submit" ${accountsReady ? "" : "disabled"}>Post entry</button></div>
 			</form>`)}
-			${card("Narrative assistant", `<form id="narrative-form">
-				<div class="field"><label>Describe the transaction</label><textarea name="transaction_text" rows="5" required placeholder="Paid 3,000 for office supplies in cash on 2026-02-19"></textarea>
-					<p class="field-hint">The assistant prepares the entry from text. Income is credited; cash or Accounts Receivable is debited for cash or credit sales. VAT-inclusive sales separate revenue and Output VAT, CWT is debited to CWT Receivable, and advance payments credit Unearned Revenue. Review the posted entry and attach source images from Receipts &amp; invoices.</p>
-					<div class="narrative-examples" role="group" aria-label="Narrative examples">
-						<span class="field-hint">Try a sample by book type and debit/credit side:</span>
-						${narrativeExamples.map((example) => `<button class="button button--quiet button--small" type="button" data-action="narrative-example" data-example="${esc(example.text)}">${esc(example.label)}</button>`).join("")}
-					</div>
-					<p class="field-hint">Cash uses the cash account; debit card uses a bank account; “on credit” uses Accounts Payable. Credit cards are not mapped separately by the current backend.</p>
-				</div><button class="button button--quiet" type="submit">Create from narrative</button>
-			</form>`)}
+
 		</div>
 		${card("Posted entries", tableMarkup(entries, [
 			{ key: "entry_no", label: "Entry no." },
