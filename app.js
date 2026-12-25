@@ -1065,12 +1065,13 @@ async function renderResource(key, prefix = "") {
 	pageSlot(`${prefix}${heading("Records & controls", config.title, config.description)}
 		${key === "periods" ? `<form id="generate-fiscal-year-form" class="filter-row"><div><label for="generate-fiscal-year">Fiscal year start</label><input id="generate-fiscal-year" name="year" type="number" min="2000" max="9999" value="${new Date().getFullYear()}" required></div><div class="toolbar"><button class="button button--small" type="submit">Generate 12 monthly periods</button></div><p class="field-hint">Uses the fiscal-year start month in Business profile. Existing periods and manual lock states are preserved.</p></form>` : ""}
 		<div class="dashboard-grid">
+			${card("Record list", `<div class="table-wrap">${tableMarkup(records, columns, actions)}</div>${pager(payload, route)}`)}
 			${card(formTitle, `<form id="resource-form" data-resource="${esc(key)}">
 				<input type="hidden" name="record_id">
 				<div class="form-grid${key === "accounts" ? " account-form-grid" : ""}">${formFields(config)}</div>
 				<div class="form-actions"><button class="button" type="submit">${key === "accounts" ? "Save account" : "Save record"}</button><button class="button button--quiet" type="button" data-action="clear-record-form">Clear</button></div>
 			</form>`)}
-			${card("Record list", `<div class="table-wrap">${tableMarkup(records, columns, actions)}</div>${pager(payload, route)}`)}
+			
 		</div>`);
 }
 
