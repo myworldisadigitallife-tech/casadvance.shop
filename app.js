@@ -535,7 +535,7 @@ function renderLanding() {
 			<div class="landing-hero-copy">
 				<p class="eyebrow"><span class="eyebrow-dot"></span> Built in-house · made for your business</p>
 				<h1>Your books.<br>Your rules.<br><em>Your own accounting system.</em></h1>
-				<p class="landing-lede">CAS Advance is our working in-house build. Hire us to develop your own private computerized accounting system — tailored to your workflows, reports, and BIR-ready CAS/EIS requirements.</p>
+				<p class="landing-lede">CAS Advance is our working in-house build. Fund us to develop your own private computerized accounting system — tailored to your workflows, reports, and BIR-ready CAS/EIS requirements.</p>
 				<div class="landing-actions">
 					<a class="button landing-primary" href="#contact" data-scroll="contact">Fund your private CAS with us <span aria-hidden="true">→</span></a>
 					<a class="button landing-secondary" href="#capabilities" data-scroll="capabilities">Explore CAS Advance <span aria-hidden="true">↓</span></a>
