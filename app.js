@@ -646,17 +646,18 @@ function renderLanding() {
 				<p class="story-report-note">That working flow is the baseline. Your build adapts it to your business.</p>
 			</div>
 			<div class="story-steps">
-				<article class="story-step"><span class="story-step-marker">01</span><span class="story-step-time">DISCOVERY</span><h3>Map how you work</h3><p>Review your entities, COA, books, VAT/CWT flow, approval rules, and reporting needs.</p></article>
-				<article class="story-step"><span class="story-step-marker">02</span><span class="story-step-time">BLUEPRINT &amp; SCOPE</span><h3>Set the build plan</h3><p>Define modules, data migration, access roles, and BIR-ready requirements.</p></article>
-				<article class="story-step"><span class="story-step-marker">03</span><span class="story-step-time">BUILD</span><h3>Develop and test</h3><p>Build your private CAS on a proven foundation and test it with real scenarios.</p></article>
-				<article class="story-step"><span class="story-step-marker">04</span><span class="story-step-time">LAUNCH &amp; HANDOVER</span><h3>Put it in your team’s hands</h3><p>Migrate data, train your team, and support registration and ongoing changes.</p></article>
 				<div class="story-video-panel" id="demo-video">
 					<video controls playsinline preload="metadata" aria-label="Ana’s CAS accounting demo">
 						<source src="./assets/ana-cas-demo.mp4" type="video/mp4">
 						Your browser does not support video playback. <a href="./assets/ana-cas-demo.mp4">Open the demo video.</a>
 					</video>
 					<p>See how a transaction is recorded, supported, and reviewed in CAS Advance.</p>
-				</div>
+				</div>			
+				<article class="story-step"><span class="story-step-marker">01</span><span class="story-step-time">DISCOVERY</span><h3>Map how you work</h3><p>Review your entities, COA, books, VAT/CWT flow, approval rules, and reporting needs.</p></article>
+				<article class="story-step"><span class="story-step-marker">02</span><span class="story-step-time">BLUEPRINT &amp; SCOPE</span><h3>Set the build plan</h3><p>Define modules, data migration, access roles, and BIR-ready requirements.</p></article>
+				<article class="story-step"><span class="story-step-marker">03</span><span class="story-step-time">BUILD</span><h3>Develop and test</h3><p>Build your private CAS on a proven foundation and test it with real scenarios.</p></article>
+				<article class="story-step"><span class="story-step-marker">04</span><span class="story-step-time">LAUNCH &amp; HANDOVER</span><h3>Put it in your team’s hands</h3><p>Migrate data, train your team, and support registration and ongoing changes.</p></article>
+
 			</div>
 		</section>
 
