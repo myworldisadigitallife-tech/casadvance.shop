@@ -1689,7 +1689,10 @@ async function renderReport(slug) {
 		return;
 	}
 	const route = currentRoute();
-	const query = routeQueries[route] || "";
+	const defaultInventoryQuery = slug === "inventory-book"
+		? `?start_date=${new Date().getFullYear()}-01-01&end_date=${new Date().getFullYear()}-12-31`
+		: "";
+	const query = routeQueries[route] || defaultInventoryQuery;
 	const filterValues = Object.fromEntries(new URLSearchParams(query));
 	let accountOptions = [];
 	let periodOptions = [];
