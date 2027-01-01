@@ -299,6 +299,14 @@ function todayLocal() {
 	return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
+function defaultReportDateRange() {
+	const year = new Date().getFullYear();
+	return {
+		start_date: `${year}-01-01`,
+		end_date: `${year + 1}-01-01`,
+	};
+}
+
 function currentRoute() {
 	const route = window.location.hash.replace(/^#/, "") || "/";
 	return route.startsWith("/") ? route : `/${route}`;
@@ -1238,7 +1246,8 @@ function filterMarkup(fields, values = {}, accountOptions = [], periodOptions = 
 	return `<form id="report-filter" class="filter-row">
 		${fields.map((key) => {
 			const type = ["start_date", "end_date", "as_of"].includes(key) ? "date" : "text";
-			const value = values[key] || (key === "as_of" ? todayLocal() : "");
+			const defaults = defaultReportDateRange();
+			const value = values[key] || (key === "as_of" ? todayLocal() : defaults[key] || "");
 			let control;
 			if (key === "book_type") control = `<select name="${key}"><option value="">All books</option>${bookOptions(values[key] || "")}</select>`;
 			else if (key === "account_type") control = `<select name="${key}"><option value="">All account types</option>${["ASSET", "LIABILITY", "EQUITY", "INCOME", "EXPENSE"].map((item) => `<option ${values[key] === item ? "selected" : ""}>${item}</option>`).join("")}</select>`;
@@ -1693,10 +1702,11 @@ async function renderReport(slug) {
 		return;
 	}
 	const route = currentRoute();
-	const defaultInventoryQuery = slug === "inventory-book"
-		? `?start_date=${new Date().getFullYear()}-01-01&end_date=${new Date().getFullYear()}-12-31`
+	const reportDefaults = defaultReportDateRange();
+	const defaultQuery = config.filters.includes("start_date") && config.filters.includes("end_date")
+		? `?start_date=${reportDefaults.start_date}&end_date=${reportDefaults.end_date}`
 		: "";
-	const query = routeQueries[route] || defaultInventoryQuery;
+	const query = routeQueries[route] || defaultQuery;
 	const filterValues = Object.fromEntries(new URLSearchParams(query));
 	let accountOptions = [];
 	let periodOptions = [];
