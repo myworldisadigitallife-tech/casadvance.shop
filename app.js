@@ -1836,7 +1836,27 @@ async function renderCompliance(section) {
 		pageSlot(`${prefix}${await renderDocuments()}`);
 		return;
 	}
+	if (selected === "companies") {
+		pageSlot(`${prefix}${await renderDefaultComplianceCompany()}`);
+		return;
+	}
 	await renderResource(`compliance/${selected}`, prefix);
+}
+
+async function renderDefaultComplianceCompany() {
+	const profile = await request("profile/");
+	const name = profile.registered_name || profile.business_name || profile.username;
+	const tin = profile.tin || "Not configured";
+	const address = profile.registered_address || "Not configured";
+	return `${card("Default registered company", `
+		<div class="notice">This is the single company used for compliance. Company details are sourced from the registered Business profile.</div>
+		<dl>
+			<dt>Registered name</dt><dd>${esc(name)}</dd>
+			<dt>TIN</dt><dd>${esc(tin)}</dd>
+			<dt>Business address</dt><dd>${esc(address)}</dd>
+		</dl>
+		<p class="field-hint"><a href="#/profile">Update registered business details in Business profile</a>.</p>
+	`)}`
 }
 
 async function renderDocuments() {
