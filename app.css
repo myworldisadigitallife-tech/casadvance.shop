@@ -1204,6 +1204,18 @@ tbody tr:hover {
 	animation: landing-rise 650ms ease both;
 }
 
+.landing-credit {
+	margin: -2px 0 18px;
+	color: #d7e9df;
+	font-size: 0.84rem;
+	line-height: 1.5;
+}
+
+.landing-credit strong {
+	color: #fff;
+	font-weight: 700;
+}
+
 .landing-hero .eyebrow {
 	display: flex;
 	align-items: center;

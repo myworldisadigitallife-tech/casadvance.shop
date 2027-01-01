@@ -534,6 +534,7 @@ function renderLanding() {
 		<section class="landing-hero">
 			<div class="landing-hero-copy">
 				<p class="eyebrow"><span class="eyebrow-dot"></span> Built in-house · made for your business</p>
+				<p class="landing-credit">Research and development by <strong>Internetwork Quant Probability Information Technology</strong></p>
 				<h1>Your books.<br>Your rules.<br><em>Your own accounting system.</em></h1>
 				<p class="landing-lede">CAS Advance is our working in-house build. Fund us to develop your own private computerized accounting system — tailored to your workflows, reports, and BIR-ready CAS/EIS requirements.</p>
 				<div class="landing-actions">
@@ -750,6 +751,7 @@ function renderLanding() {
 		<footer class="landing-footer">
 			<a href="#/" class="landing-brand" aria-label="CAS home"><span class="brand-image-frame"><img class="brand-logo" src="./assets/cas-play-mark.png" alt=""></span><span><strong>CAS Advance</strong><small>Accounting, made clearer</small></span></a>
 			<p>CAS Advance is our in-house build. We also develop private, tailored computerized accounting systems.</p>
+			<p>Research and development by Internetwork Quant Probability Information Technology.</p>
 			<a href="${hasSession ? "#/dashboard" : "#/login"}">${hasSession ? "Open workspace" : "Sign in"} <span aria-hidden="true">↗</span></a>
 		</footer>
 	</main>`;
