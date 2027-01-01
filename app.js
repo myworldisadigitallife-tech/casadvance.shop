@@ -804,8 +804,8 @@ function renderAuth() {
 							<p class="field-hint" id="signup-human-hint">Enter the sum to create your account.</p>
 							<p class="field-hint human-check-error" id="signup-human-error" role="alert" hidden>Please check your answer and try again.</p>
 						</div>`
-						: `<div class="field"><label for="auth-username">Username</label><input id="auth-username" name="username" autocomplete="username" required></div>
-						<div class="field"><label for="auth-password">Password</label><input id="auth-password" type="password" name="password" autocomplete="current-password" required></div>`}
+						: `<div class="field"><label for="auth-username">Username</label><input id="auth-username" name="username" autocomplete="username" value="casadvance-demo" required></div>
+						<div class="field"><label for="auth-password">Password</label><input id="auth-password" type="password" name="password" autocomplete="current-password" value="Prototype$Ledger!2027" required></div>`}
 					<button class="button" type="submit" style="width:100%;margin-top:5px">${signup ? "Create account" : "Sign in"}</button>
 				</form>
 				<p class="field-hint" style="margin-top:15px">Your token is held in this tab. Use Sign out to revoke it from the server.</p>
