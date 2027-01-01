@@ -756,6 +756,10 @@ function renderLanding() {
 		</footer>
 	</main>`;
 
+	const contactSection = root.querySelector(".landing-contact");
+	const storySection = root.querySelector(".story-section");
+	if (contactSection && storySection) storySection.before(contactSection);
+
 	const message = root.querySelector("#contact-message");
 	message?.addEventListener("input", () => {
 		root.querySelector("#contact-message-count").textContent = String(message.value.length);
